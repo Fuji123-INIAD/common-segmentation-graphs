@@ -1,0 +1,2377 @@
+\documentclass[11pt]{article}
+
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs,microtype}
+\usepackage[hidelinks]{hyperref}
+
+\allowdisplaybreaks
+\emergencystretch=2em
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\Ot}{\widetilde O}
+\newcommand{\Omt}{\widetilde\Omega}
+\newcommand{\Tht}{\widetilde\Theta}
+\newcommand{\cD}{\mathcal D}
+\newcommand{\cG}{\mathcal G}
+\newcommand{\cP}{\mathcal P}
+\newcommand{\cS}{\mathcal S}
+\newcommand{\cE}{\mathcal E}
+\newcommand{\cB}{\mathcal B}
+\newcommand{\cF}{\mathcal F}
+\newcommand{\cL}{\mathcal L}
+\newcommand{\cI}{\mathcal I}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\abs}[1]{\left\lvert #1\right\rvert}
+\newcommand{\ip}[2]{\left\langle #1,#2\right\rangle}
+\newcommand{\eps}{\varepsilon}
+\DeclareMathOperator{\dist}{dist}
+\DeclareMathOperator{\sgn}{sgn}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\op}{op}
+
+\title{Common Precomputation for Exact Noisy Piecewise Polynomial Segmentation}
+\hypersetup{pdfauthor={Yuki Fujita},pdftitle={Common Precomputation for Exact Noisy Piecewise Polynomial Segmentation},pdfsubject={Research preprint}}
+\author{Yuki Fujita\\[2pt]\small Independent Researcher\\
+\small\href{https://orcid.org/0009-0006-0581-6828}{ORCID 0009-0006-0581-6828}}
+\date{\small Preprint \(\cdot\) December 2026 \(\cdot\) \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study the union of intervals used by exact least-squares segmentations and the cost of constructing a graph containing that union.
+We consider polynomials of fixed degree at most $g$ on a uniform grid with equal weights and independent standardized strictly sub-Gaussian noise, with variance and proxy variance both one.
+The signal has at most $K$ changes of polynomial, and $L=\lceil\log_2(2n)\rceil$.
+Given $0\le G\le A\sigma^2L$ for fixed $A$, we construct a common graph for all prefixes and for partitions with at least three pieces on arbitrary windows.
+It preserves every optimum whose pieces each have split gain at most $G$, including all ties, with expected size and construction time $\widetilde O_{g,A}((K+1)n)$.
+A reference partition certifies the gain condition for sufficiently many fitted pieces.
+For constant regression the gain restriction can be omitted.
+With no signal changes, an unrestricted graph covers all prefix counts and penalties and all window optima having at least three pieces.
+Under the same noise bound, the expected actual prefix support over all counts and ties is $\widetilde O_{g,\mathcal L}((K+1)n)$ for non-atomic coordinates or identically distributed coordinates, where the constant in the atomic case may depend on the common law $\mathcal L$.
+Under independent Gaussian noise we solve all prefix two-piece problems and give a separate branch-and-bound screening procedure that uses perturbed terminal scores to approximate the optimal scores while retaining all exact maximizers.
+Together with the reference certificate this gives a common prefix construction for all counts and penalties when $K\le2$.
+With $K=0$ and Gaussian noise, the expected support sizes over all windows for fixed-count and penalty-selected two-piece optima are $\widetilde\Theta_g(n^2)$ and $\widetilde\Theta_g(n^{3/2})$, respectively.
+For every $g\ge1$, a four-change signal with Gaussian noise gives quadratic support with high probability even for three fitted pieces.
+\end{abstract}
+
+\section{The problem and the results}
+
+An exact segmentation algorithm may be used repeatedly on one set of observations. The analyst may vary the penalty, prescribe different numbers of pieces, or change the endpoints of the fitted window. The interval costs are shared by these problems. A further opportunity for sharing arises if many intervals can be excluded before the optimization parameters are chosen.
+
+The distinction between finding and counting useful intervals matters here. A short list of optimal last intervals for each prefix and each count can give a support bound without giving an efficient procedure for producing the list. There is a second distinction concerning the endpoints. Even for independent Gaussian observations with zero mean, allowing both endpoints to vary can make the union of optimal intervals nearly quadratic.
+
+\subsection{Model and conventions}
+
+The observations are indexed by $1,\ldots,n$. Write $(i,j]$ for the integer interval $\{i+1,\ldots,j\}$, where $0\le i<j\le n$. An edge is such an interval, directed from $i$ to $j$. A window is any nonempty integer interval. A prefix is a window $(0,j]$.
+
+Fix a nonnegative integer $g$ and put
+\[
+ d=g+1,\qquad L=\lceil\log_2(2n)\rceil.
+\]
+Logarithms without a subscript are natural. Constants denoted by $c_g,C_g$ are positive, may change from line to line, and depend only on $g$. Additional dependencies will be indicated. Tildes on order symbols suppress powers of $L$ with fixed exponents. All asymptotic statements allow the treatment of bounded $n$ by direct enumeration.
+
+We use the observation indices as design coordinates unless an explicit rescaling is indicated.
+Let $\Pi_I$ denote orthogonal projection onto the evaluations on $I$ of polynomials of degree at most $g$.
+All regression polynomials, including those used in score maximizations, common polynomial subtractions from a response, and reference partitions, have degree at most $g$ unless explicitly specified otherwise.
+For an arbitrary response $z$, define
+\[
+ E_z(I)=\norm{\Pi_I z_I}^2,\qquad
+ C_z(I)=\norm{z_I}^2-E_z(I).
+\]
+Write $C=C_y$ for the observed costs. A partition $\cP$ of a window consists of consecutive nonempty intervals covering it. The two objectives considered here are
+\[
+ \sum_{I\in\cP}C(I),\quad |\cP|=k,
+ \qquad\text{and}\qquad
+ \sum_{I\in\cP}C(I)+\lambda|\cP|,\quad \lambda>0.
+\]
+There is no continuity constraint between fitted polynomials. A penalty per cut gives the same minimizers. With a common observation weight $w>0$, divide costs, penalties and gain bounds by $w$ to obtain the unit-weight formulation. In particular, a penalty bound $A\sigma^2L$ below corresponds to $Aw\sigma^2L$ in the original units. An affine change of the equally spaced design coordinates preserves every regression space.
+
+For a nonempty interval define its split gain by
+\[
+ \Gamma(I)=
+ \max_{I=I_1\dot\cup I_2}
+ \{C(I)-C(I_1)-C(I_2)\},
+ \tag{1}\label{gain}
+\]
+where the pieces are consecutive and nonempty. The maximum is defined to be zero for a singleton. Write $\Gamma_z(I)$ for \eqref{gain} with $C_z$ in place of $C$, so $\Gamma=\Gamma_y$. Subtracting a common polynomial from the response leaves all costs and split gains unchanged. Every interval of a penalized optimum satisfies $\Gamma(I)\le\lambda$. This follows by inserting a cut and comparing the objectives.
+
+The probability model is
+\[
+ y_t=\mu_t+\sigma\xi_t,\qquad \sigma>0.
+ \tag{2}\label{model}
+\]
+The deterministic signal agrees with a polynomial of degree at most $g$ on each part of a partition with at most $K$ cuts. We impose no bound on the coefficients, jumps or minimum piece length. Except where a different hypothesis is explicit, the noise satisfies
+\[
+ \begin{gathered}
+ \xi_1,\ldots,\xi_n\ \text{are independent},\qquad
+ \E\xi_t=0,\quad \E\xi_t^2=1,\\
+ \E e^{u\xi_t}\le e^{u^2/2}\qquad (u\in\R).
+ \end{gathered}
+ \tag{SG}\label{sg}
+\]
+We use the term \emph{strictly sub-Gaussian} for the equality of the variance and the sub-Gaussian proxy variance in \eqref{sg}. The coordinates need not have the same law. Comparing the Taylor expansions of the two sides of the moment generating function inequality at zero, for both signs of $u$, gives
+\[
+ \E\xi_t^3=0,\qquad \E\xi_t^4\le3.
+\]
+The expansions are justified by the exponential moment bound in a neighborhood of zero. In particular, centered standardized Bernoulli variables with unequal success and failure probabilities do not satisfy \eqref{sg}.
+
+The moment restrictions do not imply symmetry.
+For example, let $X$ take the values $(-2,1,3)/\sqrt3$ with probabilities $(2/5,1/2,1/10)$, respectively.
+Its first three moments are $0,1,0$.
+For fixed $u$, let $H$ be the cubic Hermite interpolant of $e^{ux}$ at $-\sqrt3,0,\sqrt3$, with the derivative also matched at zero.
+On $[-\sqrt3,\sqrt3]$ the interpolation remainder is nonpositive, since the fourth derivative is nonnegative and $(x^2-3)x^2\le0$.
+The law with masses $1/6,2/3,1/6$ at the interpolation nodes has the same first three moments as $X$. Hence
+\[
+ \E e^{uX}\le\E H(X)
+ =\frac{2+\cosh(\sqrt3u)}3\le e^{u^2/2}.
+\]
+The last inequality follows by comparing the even-power coefficients, using $3^{m-1}\le\prod_{j=1}^m(2j-1)$ for $m\ge1$.
+
+The proxy variance enters the matching of the projection upper tail and the block maximum in Section~\ref{sec:extremes}. If only an exponential moment bound with proxy variance $\tau^2>1$ is available for variance-one increments, the argument for \eqref{rankmgf} gives $(1-\tau^2\theta)^{-D/2}$ for $0<\theta<1/\tau^2$. At threshold $\gamma\log r-O_g(\log L)$ this gives a factor $r^{-\gamma/(2\tau^2)}$ up to powers of $L$. The leading term $2\log r$ in the block argument comes from the unit variance. The resulting upper-tail estimate would not give the matching exponents used in the graph bounds.
+
+Expectations are over the noise for a fixed signal. The bounds are uniform in the signal amplitudes.
+
+\begin{definition}
+For a family of optimization problems, its \emph{support} is the union of the edges of all its optimal partitions, including every tied optimum.
+A \emph{common precomputation} constructs a candidate graph containing this support before requiring the exact solutions of the original optimization problems in the family.
+It may include extra edges and may use bounds or approximations to optimal scores during construction.
+A gain-restricted family includes only those optimal partitions whose every edge satisfies the specified gain bound.
+\end{definition}
+
+In particular, a gain restriction on a family does not change the objective by imposing a feasibility constraint on the optimizer. The optimization problems remain the original ones.
+
+We count exact real arithmetic operations and comparisons, together with ordinary indexed access to arrays. The algorithms are deterministic on their real inputs. The probability assumptions concern their resource bounds. Storage is measured in real or index words. Explicitly stored output is charged separately from working storage. For integer indices, a table of $\lfloor t/2\rfloor$ through $2n$ can be filled in a linear scan. Quotients by a fixed positive integer used for a length grid or a block size can likewise be tabulated by incrementing the quotient at successive multiples. Powers of two are generated by doubling. These operations require no rounding of arbitrary real observations. No bit complexity bound is asserted.
+
+\subsection{Theorem map}
+
+The following statements organize the results. Their construction and proofs occupy the subsequent sections.
+
+\begin{theorem}[Common candidates]\label{thm:common}
+Given $G\ge0$, a common precomputation preserves every gain-restricted optimal partition on every prefix and every gain-restricted optimal partition having at least three pieces on every window. It works for both objectives and all ties, on every real input.
+
+Under \eqref{sg}, if $G\le A\sigma^2L$ for a fixed $A$, its graph $\mathcal H$ and construction time $T$ satisfy
+\[
+ \E[T+|\mathcal H|]\le \Ot_{g,A}((K+1)n).
+ \tag{3}\label{commonbound}
+\]
+The construction uses $O_g(n)$ working words. For $g=0$ the gain restriction can be omitted, with expected size and time $\Ot_g((K+1)n)$.
+
+When $K=0$, there is a common precomputation without a gain restriction for all prefix counts and penalties, all feasible fixed counts $k\ge3$ on arbitrary windows, and every penalized window optimum having at least three pieces. Its expected size and time are $\Ot_g(n)$ and it uses $O_g(n)$ working words.
+\end{theorem}
+
+\begin{theorem}[Certificates for prescribed counts]\label{thm:cert}
+A reference partition with $\widehat K$ cuts and a residual bound $M$, defined in Section~\ref{sec:reference}, certifies the gain bound $2tM^2$ for all optimal $k$-piece partitions of every window whenever
+\[
+ t\in\mathbb Z,\qquad t\ge2,\qquad
+ k-\lceil k/t\rceil\ge\widehat K.
+ \tag{4}\label{mapcert}
+\]
+The reference construction takes $O_g(n\log(2n))$ time and $O_g(n)$ working words. With known $\sigma$ for every $K$, and with unknown $\sigma$ for $K\le c_g n$ with a sufficiently small fixed $c_g>0$, it gives
+\[
+ M^2=O_g(\sigma^2L),\qquad \widehat K\le K
+\]
+simultaneously with probability $1-O_g(n^{-10})$.
+On arbitrary inputs the certificate uses the observed $\widehat K$ and $M$ whenever constructed.
+If a required scale estimate is unavailable or zero, use the complete graph.
+For a supplied nonnegative integer bound $K_0$, also use the complete graph when $\widehat K>K_0$.
+This gives deterministic preservation for the range with $K_0$ in place of $\widehat K$ in \eqref{mapcert}, subject to the window count restriction of Theorem~\ref{thm:common}.
+
+Consequently, for fixed $\delta>0$ and $K\le K_0$, the bound \eqref{commonbound} applies to all feasible prefix counts $k\ge\lceil(1+\delta)K_0\rceil$ and the same counts on windows subject to $k\ge3$, with constants depending also on $\delta$.
+Under $K\le K_0$ this resource bound holds without the restriction $K\le c_g n$, with or without a supplied scale.
+Without a supplied $K_0$, the construction using the observed certificate \eqref{mapcert} for fixed $t$ satisfies the same resource bound for every $K$, with constants depending on $g,t$, again with or without a supplied scale.
+\end{theorem}
+
+\begin{theorem}[Actual prefix support]\label{thm:support}
+Suppose \eqref{sg} holds and either all coordinates are non-atomic or the noise is identically distributed. The support $\cS_{\rm pre}$ of all prefix problems over all counts and all penalties satisfies
+\[
+ \E|\cS_{\rm pre}|\le\Ot_{g,\cL}((K+1)n).
+ \tag{5}\label{supportbound}
+\]
+The constant in the atomic-case proof may depend on the common noise law $\cL$. In the non-atomic case the bound is uniform over the coordinate laws satisfying \eqref{sg}. For general $K$ this statement gives a count of actual edges.
+\end{theorem}
+
+\begin{theorem}[Gaussian prefix search and precomputation]\label{thm:gauss}
+For independent standard Gaussian $\xi_t$, the optimal two-piece cost and one optimal cut on every prefix of length at least two can be computed in expected time $\Ot_g((K+1)n)$ and $O_g(n)$ working words.
+A separate branch-and-bound screening procedure constructs candidates containing all tied optimal two-piece cuts with the same resource bounds.
+For a positive supplied or estimated scale $\widehat\sigma$, it uses upper bounds on the original data and terminal scores on a perturbed response.
+It approximates each original maximum projection score to within $\eta=c_\eta\widehat\sigma^2n^{-36}$ for a fixed $c_\eta>0$, without requiring exact comparisons of the original terminal scores.
+If the estimate is unavailable or zero, the candidate procedure retains all cuts.
+
+If $K\le2$, a common graph for every prefix, count and penalty can thus be constructed in expected time and size $\Ot_g(n)$. It has a representation using $O_g(n)$ words.
+\end{theorem}
+
+\begin{theorem}[Window support and limitations]\label{thm:limits}
+For $K=0$ and independent standard Gaussian $\xi_t$, let $\cS_{2,\rm fix}$ be the support of fixed two-piece optima on all windows, and let $\cS_{\ge3,\rm fix}$ be the support of fixed $k$-piece optima on all windows over all feasible $k\ge3$. Let $\cS_{2,\rm pen}$ be the support of those penalized optima on all windows that have exactly two pieces, with the union taken over all penalties. Then
+\[
+ \begin{aligned}
+ \E|\cS_{2,\rm fix}|&=\Tht_g(n^2),\\
+ \E|\cS_{2,\rm pen}|&=\Tht_g(n^{3/2}),\\
+ \E|\cS_{\ge3,\rm fix}|&=\Ot_g(n).
+ \end{aligned}
+ \tag{6}\label{separation}
+\]
+For $K=0$ the second upper bound is constructive under \eqref{sg}, with one graph for all penalties.
+Its Gaussian lower bound holds already for one penalty depending on $n$.
+For a signal with at most $K$ changes under \eqref{sg} and a supplied penalty upper bound at most $A\sigma^2L$, the corresponding construction has expected size and time
+$\Ot_{g,A}(n^{3/2}+(K+1)n)$.
+Both constructions use $O_g(n)$ working words, excluding explicit output.
+
+For every fixed $g\ge1$, there are four-change piecewise linear signals with Gaussian noise for which the middle edges of optimal three-piece partitions on all windows have cardinality $\Omega_g(n^2)$ with probability tending to one. The conclusion also holds for one common penalty at each input length.
+\end{theorem}
+
+Sections~\ref{sec:survival} and \ref{sec:extremes} establish the probability estimates. Sections~\ref{sec:stationary} and \ref{sec:local} construct the graphs in Theorem~\ref{thm:common}. Sections~\ref{sec:reference}--\ref{sec:search} prove Theorems~\ref{thm:cert}--\ref{thm:gauss}. Sections~\ref{sec:two} and \ref{sec:quadratic} prove Theorem~\ref{thm:limits}. Section~\ref{sec:sharpness} gives further bounds on the scope of the local tests. Section~\ref{sec:dp} specifies the interface to dynamic programming.
+
+\subsection{An example with a fitted contact}
+
+A cut can be optimal even when the two fitted polynomials have the same value at the boundary. A test that divides by their difference at that point would need special care.
+
+\begin{example}\label{ex:contact}
+Let $g=1$ and take
+\[
+ x=(-5/2,-3/2,-1/2,1/2,3/2,5/2,7/2),\qquad
+ y=|x|+\tfrac1{20}(1,-2,1,1,-2,1,0).
+\]
+Cut after the third point. On each side the perturbation is orthogonal to constants and the design coordinate. The fitted lines are $-x$ and $x$, and the total residual sum of squares is $12/400$.
+
+Every other cut places either points $2,3,4$ or points $3,4,5$ in one interval. The absolute second difference on either triple is $1-3/20$. Since the second-difference vector has squared norm $6$, any line on that triple incurs cost at least $(1-3/20)^2/6>0.12$. The specified cut is uniquely optimal. The fitted lines meet at zero.
+\end{example}
+
+\subsection{Comparison with previous work}
+
+For the pruning criterion and the expected-time assumptions of PELT, see Killick, Fearnhead and Eckley \cite{pelt}.
+The present least-squares costs satisfy the superadditive cost inequality used for pruning. The expected linear complexity result there involves assumptions on iid segment lengths, independence from segment parameters, fourth moments, likelihood-related moments and an expected improvement relative to the penalty. Increasing SIC penalties and sublinear growth in the number of changes require attention to the regime of that result. Here the signal is deterministic, the resource bounds depend explicitly on the number of changes, and the graph is shared by multiple optimization problems.
+
+Functional pruning in segmented regression compares candidate costs as functions of a fitted parameter. For piecewise constant means this parameter can be the mean of the final piece. In continuous piecewise linear regression neighboring fits share a boundary value, which couples their optimization. In our model the polynomial coefficients on neighboring pieces are independently optimized, giving an interval cost that can be reused across the specified objectives and windows.
+
+Local interval comparisons also arise in multiscale estimation and testing for changes. Here the role of the interval collection is to certify exclusions for the original least-squares problems. For example, the aligned dyadic intervals in \eqref{MW} give a deterministic bound on projections on every contained interval. The distributional assumptions control how often the resulting candidate tests pass.
+
+There is a simple reason to separate a fixed-penalty calculation from the common graph problem. In the homogeneous Gaussian model, each improvement from splitting a prefix at a specified cut, divided by $\sigma^2$, has a chi-squared law of rank at most $d$. With a sufficiently large multiple of $\sigma^2\log n$ as penalty, all these improvements are smaller than the penalty with high probability, by a union bound. Induction gives a one-piece optimum on every prefix. For a positive candidate start $i<j$, the usual PELT comparison then has
+\[
+ F_i+C(i,j]-F_j
+ =-\{C(0,j]-C(0,i]-C(i,j]\}\le0,
+\]
+where $F_j$ includes one penalty per piece. A strict pruning rule based on positivity of this difference retains the candidates.
+For $j>d$ and every $1\le i<j$ the specified split improvement is positive almost surely, since the increase in projection rank is
+\[
+ \min(i,d)+\min(j-i,d)-d>0.
+\]
+Thus at such an endpoint even a rule allowing equality in this comparison retains every start still under consideration.
+For $j\le d$ all the pieces interpolate, so an equality rule may already have discarded some early starts.
+In particular, every start $i\ge d$ survives all its subsequent comparisons on the stated high-probability event. This illustrates why the behavior of one pruning rule does not itself give a support bound.
+
+Runge, Kostic, Combeau and Romano \cite{svp} use the maximum split improvement \eqref{gain} and the necessary gain bound for a penalized optimum. Their smallest valid partitioning objective gives priority to the number of valid intervals and then to the fit. Our comparisons use the original least-squares objectives. We give the split argument directly following \eqref{gain}, prove a reference-partition certificate for prescribed counts, and bound the size and construction time of common candidate graphs.
+
+For the constant-mean two-piece problem, consider the cumulative-sum convex hulls in FOCuS, studied by Romano, Eckley, Fearnhead and Rigaill \cite{focus}.
+We take as a premise for this comparison the homogeneous expected hull count $O(\log(2m))$ for a portion of length $m$ with continuous iid increments.
+Restrict the candidate indices to the consecutive portions belonging to the signal pieces.
+A vertex of the full hull that lies in a portion is also a vertex of the hull restricted to that portion. Translating cumulative sums and adding the linear drift of a constant mean preserve vertex counts. Thus for a piecewise constant signal with homogeneous portion lengths $m_r$ on a prefix, the expected count for the two hulls is
+\[
+ O\left(\sum_r\log(2m_r)\right)
+ =O\left((K+1)\log\frac{2n}{K+1}\right).
+\]
+Here $K$ can be capped at $n-1$.
+If there are $p\le K+1$ nonempty portions, then $\log(2m_r)\le\log(em_r)$ and concavity gives $\sum_r\log(em_r)\le p\log(en/p)$.
+The function $x\log(en/x)$ is nondecreasing for $0<x\le n$, and $\log(en/(K+1))=\Theta(\log(2n/(K+1)))$ for $K+1\le n$.
+To see why hull vertices suffice, write $S_i=\sum_{t\le i}y_t$. At endpoint $j$ the two-piece score is the value at $(i,S_i)$ of the convex function
+\[
+ (x,s)\longmapsto s^2/x+(S_j-s)^2/(j-x),
+ \qquad 0<x<j.
+\]
+Each term is convex by the quadratic-over-linear inequality, or by Cauchy--Schwarz. A maximum over the candidate points $1\le i<j$ is attained at a hull vertex. Maintaining the two hulls in increasing index order removes each discarded point at most once per hull. Scanning the retained vertices at each endpoint therefore gives the corresponding all-prefix two-piece calculation under the stated hull-count premise. This consequence includes the constant Gaussian special case of our search theorem.
+
+The multivariate convex hull analysis of Pishchagina et al.\ \cite{mdfocus} includes an expected $O(\log^p n)$ vertex bound under continuous iid component assumptions and a construction bound under additional algorithmic assumptions. For $g\ge1$ the components of $(y_t,ty_t,\ldots,t^gy_t)$ are dependent and the vector depends on the design coordinate. The polynomial regression scores also require the design moments. The multivariate iid hypothesis therefore does not follow by setting $p=d$.
+
+For persistence of weighted random walks with prescribed growing weights, see Aurzada and Baumgarten \cite{ab}.
+Their setting includes centered iid increments and moment conditions. Another weight structure arises for an integrated walk, where the coefficient of increment $X_t$ at time $h$ is $h-t+1$.
+In Lemma~\ref{lem:survival} a single polynomial in $t$ must work at every time $h$, its coefficients may be chosen after observing the increments, and the moving boundary depends on those coefficients.
+We prove the required estimate for independent increments satisfying \eqref{sg}. The proof reduces the possible weight choices to groups of scales and applies stopped-sum estimates within each group.
+
+For a range of penalties, the iterative optimization method CROPS of Haynes, Eckley and Fearnhead \cite{crops} addresses solutions along the penalty range. Constructing a graph that permits later optimization does not enumerate that path.
+
+\section{Deterministic regression estimates}\label{sec:det}
+
+Subtracting a common polynomial from all observations leaves every interval cost unchanged. In the resulting coordinates, comparing partitions of one window is equivalent to comparing their sums of projection energies, with the larger sum preferred. For any polynomial $P$, define its score on $I$ by
+\[
+ S_z(I,P)=2\ip{z_I}{P_I}-\norm{P_I}^2.
+\]
+Then $E_z(I)=\max_P S_z(I,P)$.
+
+\begin{lemma}[Local evaluation]\label{lem:norm}
+For an interval $I$ of length $r\ge d$ and a polynomial $P$ of degree at most $g$,
+\[
+ \sup_{\dist(x,I)\le r}\bigl(|P(x)|+r|P'(x)|\bigr)
+ \le C_g r^{-1/2}\norm{P_I}.
+ \tag{7}\label{norm}
+\]
+Here the distance is to the real convex hull of the sample coordinates. On a subinterval or an adjacent interval $J$ of length $h\le r$,
+\[
+ \norm{P_J}\le C_g\sqrt{h/r}\norm{P_I}.
+ \tag{8}\label{restrict}
+\]
+\end{lemma}
+
+\begin{proof}
+Translate and rescale the coordinates of $I$ to $1/r,\ldots,1$. The Gram matrix of $1,x,\ldots,x^g$, divided by $r$, converges to the positive definite matrix with entries $1/(a+b+1)$ for $0\le a,b\le g$. Its least eigenvalue has a positive uniform lower bound for $r\ge d$, since each remaining finite matrix is positive definite. This bounds the Euclidean coefficient norm in rescaled coordinates by $C_g\norm{P_I}/\sqrt r$. Evaluate the polynomial and its derivative on $[-1,2]$ and undo the rescaling.
+\end{proof}
+
+All norm constants used in deterministic tests can be replaced by fixed upper bounds depending only on $g$.
+For instance, the entries of the normalized Gram matrix differ from the limiting integrals by at most $1/r$ for every $g\ge0$.
+For $a+b\ge1$ the upper and lower sums for $x^{a+b}$ on the uniform partition of $[0,1]$ differ by $1/r$ by monotonicity and telescoping. For $a=b=0$ the error is zero.
+A lower bound for the least eigenvalue of a positive definite $d$-by-$d$ matrix is its determinant divided by its trace to the power $d-1$. These two estimates, followed by checking the finitely many smaller integer lengths, give one way of choosing the constant in \eqref{norm}. Constants for subsequent tests may be enlarged in the order of the deterministic inequalities. The algorithms need no estimates of probabilistic tail constants to validate an exclusion.
+
+For $|I|\le d$ the evaluation space is the full coordinate space and $C_z(I)=0$. In particular a matrix inverse of size $d$ is used only when $|I|\ge d$. We will omit extrapolation tests on scales too short for \eqref{norm}.
+
+An aligned dyadic interval has the form $(a2^q,(a+1)2^q]$ for nonnegative integers $a,q$. Let $\cD(W)$ consist of all such intervals contained in $W$. Set
+\[
+ M_W(z)^2=C_*^2\max_{J\in\cD(W)}E_z(J),
+ \tag{9}\label{MW}
+\]
+where $C_*$ is a sufficiently large degree-dependent constant.
+
+\begin{lemma}[Observable bound]\label{lem:observable}
+For every real response $z$ and $I\subseteq W$,
+\[
+ \norm{\Pi_Iz_I}\le M_W(z).
+ \tag{10}\label{obs}
+\]
+The quantity in \eqref{MW} can be calculated in $O_g(|W|)$ operations with interval moment queries.
+\end{lemma}
+
+\begin{proof}
+Decompose $I$ into maximal aligned dyadic subintervals. At most two occur at each length, so the sum of $\sqrt{|J|/|I|}$ over these subintervals is at most $8$. For a unit polynomial vector on $I$, apply \eqref{restrict} on each piece and sum the bounds for the inner products with $z$. For $|I|<d$ the singleton bounds suffice, at a further factor $\sqrt d$. Take the supremum over unit vectors. At each dyadic length $h$ there are at most $|W|/h$ contained aligned intervals. Their total number is at most $2|W|$.
+\end{proof}
+
+The required moment queries use prefix sums of $t^e y_t$ for $0\le e\le g$, of $t^e$ for $0\le e\le2g$, and of $y_t^2$. Subtracting a known polynomial adjusts these sums in $O_g(1)$ operations. The normal equations or interpolation then give costs and energies in $O_g(1)$ operations.
+
+\begin{lemma}[Prediction on an end interval]\label{lem:predict}
+Let $P$ be a least-squares fit to $z$ on $I$. If $J$ is an end interval of $I$, then
+\[
+ \norm{P_J-\Pi_Jz_J}^2\le\Gamma_z(I).
+ \tag{11}\label{endgain}
+\]
+If $z=y-\nu$ for a common polynomial $\nu$ of degree at most $g$, then $\Gamma_z(I)=\Gamma(I)$. In general, if $J\subseteq W$ and $\Gamma_z(I)\le G$, then
+$\norm{P_J}\le M_W(z)+\sqrt G$.
+\end{lemma}
+
+\begin{proof}
+Refitting $J$ alone while keeping $P$ on the remainder improves the fit by the left side, by orthogonality. Refitting both sides can only increase the improvement. When $J=I$ the left side vanishes.
+\end{proof}
+
+\begin{lemma}[Prediction beside a contained piece]\label{lem:neighbor}
+Suppose $B$ is a piece of a partition optimal for response $z$ under either objective, $B\subseteq W$, and $Q$ is the fit to $z$ on an adjacent piece. Let $J\subseteq W$ be a proper end interval of that piece next to $B$. Then
+\[
+ \norm{Q_J}\le (1+\sqrt2)M_W(z).
+ \tag{12}\label{neighbor}
+\]
+\end{lemma}
+
+\begin{proof}
+Transfer $J$ to $B$, fit zero on the enlarged piece, and retain $Q$ on the remaining adjacent piece. The number of pieces has not changed. The increase in cost is
+\[
+ E_z(B)+2\ip{z_J}{Q_J}-\norm{Q_J}^2\ge0.
+\]
+Apply \eqref{obs} to both intervals and solve the quadratic inequality in $\norm{Q_J}$.
+\end{proof}
+
+We will also use a comparison that does not depend on the polynomial subtracted from the data. For a piece $B$ with a chosen fit $P_B$ in original coordinates, put
+\[
+ \cL(A;B)=\norm{\Pi_Ay_A-(P_B)_A}^2,\qquad
+ \cI(J;B)=\norm{\Pi_J(y-P_B)_J}^2.
+ \tag{13}\label{replacement}
+\]
+The first quantity is the increase in residual cost from replacing the least-squares fit on $A$ by $P_B$, since
+\[
+ \cL(A;B)=\norm{y_A-(P_B)_A}^2-C(A).
+\]
+The second is the improvement from independently fitting $J\subset B$ in place of $P_B$. Both have the same values after subtracting any common polynomial from $y$ and $P_B$.
+
+\begin{lemma}[Absorption and isolation]\label{lem:absorb}
+Let $J$ be a nonempty interior block of a fitted piece $B$, leaving at least one point at each end. In a penalized optimum, choose $q$ adjacent pieces to absorb into the fit $P_B$, with $0\le q\le2$ and only existing neighbors chosen. Then
+\[
+ \cI(J;B)\le
+ \sum_{\text{chosen } A}\cL(A;B)+(2-q)\lambda.
+ \tag{14}\label{absorb}
+\]
+For a fixed-count optimum the same assertion holds with $q=2$.
+\end{lemma}
+
+\begin{proof}
+On the union of the chosen pieces and $B$, use $P_B$ on either side of $J$ and refit $J$. There are now three pieces in place of $q+1$. The difference of the two objectives gives \eqref{absorb}.
+\end{proof}
+
+\section{Survival of a polynomial chosen after observation}\label{sec:survival}
+
+The next estimate permits a local cut test even when distant observations determine the fitted polynomials. It is essential to allow the coefficients in the test to depend on the observations.
+
+\begin{lemma}[Polynomial survival]\label{lem:survival}
+Let $X_1,\ldots,X_s$ satisfy \eqref{sg}, and let $D\ge0$ be deterministic. The probability that some nonzero polynomial $p(t)=\sum_{e=0}^g c_et^e$ satisfies
+\[
+ \sum_{t=1}^h p(t)X_t
+ \le \frac{Dh}{\sqrt s}\sum_{e=0}^g|c_e|h^e
+ \quad(1\le h\le\lfloor s/2\rfloor)
+ \tag{15}\label{survive}
+\]
+is at most
+\[
+ C_g\min\{1,(1+D)/\sqrt s\}.
+ \tag{16}\label{surviveprob}
+\]
+\end{lemma}
+
+We first prove the estimates for ordinary and weighted partial sums needed in the proof.
+
+\subsection{A stopped-sum estimate}
+
+Consider increments of a fixed sign choice satisfying \eqref{sg}. For $j\ge u$ write
+\[
+ Z_h=\sum_{j=u}^h a_jX_j,\quad
+ A_h^2=\sum_{j=u}^h a_j^2,\quad
+ \cE_h=\{Z_j\le f_j,\ u\le j\le h\}.
+\]
+The positive deterministic weights will be either $1$ or the increasing function $\omega(j)$ defined below. The boundary $f_j$ is nonnegative, nondecreasing along each path, and measurable before increment $j$. We work conditionally on the observations before $u$. The two boundaries we use have $\cE_h$ coordinatewise decreasing in the signed increments.
+
+Set $B_h=\E[(f_h-Z_h)\one_{\cE_h}]$, suppressing the conditioning in notation. Independence, unit variance and \eqref{sg} imply
+$\E Z_h^2=A_h^2$ and $\E Z_h^4\le C A_h^4$. The fourth moment bound follows by expanding the sum using uniformly bounded coordinate fourth moments, obtained from the sub-Gaussian tails. Interpolation between the first, second and fourth moments gives $\E|Z_h|\ge c A_h$. Consequently $\E Z_h^-\ge c A_h$, where $x^-=\max(-x,0)$.
+
+Two integrable decreasing functions of independent coordinates have nonnegative covariance when their product is integrable. In one coordinate this follows by taking an independent copy and expanding the expectation of the product of their differences. Conditioning successively proves the assertion in several coordinates, since the conditional means preserve monotonicity. Applied to $Z_h^-$ and $\one_{\cE_h}$ it gives
+\[
+ B_h\ge\E[Z_h^-\one_{\cE_h}]
+ \ge c A_h\Prob(\cE_h).
+ \tag{17}\label{lowerB}
+\]
+
+Let $\tau$ be the first strict crossing of $f_j$ and use $\tau=\infty$ when there is no crossing. The stopped sum through $\tau\wedge h$ has expectation zero, by expanding it into increments multiplied by indicators of survival through the preceding time. Thus
+\[
+ B_h=\E f_{\tau\wedge h}
+       +\E[(Z_\tau-f_\tau)\one_{\{\tau\le h\}}].
+\]
+Put $b_j=a_j\sqrt{20\log(ej)}$. The overshoot is at most the positive part of the last increment, including when $\tau=u$. Also
+\[
+ \sum_{j\ge u}\E(a_jX_j-b_j)_+
+ \le \sum_{j\ge u} a_j\int_{\sqrt{20\log(ej)}}^\infty
+                  e^{-x^2/2}\,dx\le C
+\]
+for $a_j=1$ or $a_j\le C\sqrt j$ with an absolute constant. Expanding $f_{\tau\wedge h}$ and $b_{\tau\wedge h}$ by differences yields
+\begin{align}
+ B_h\le{}& f_u+b_u+C \notag\\
+ &+\sum_{j=u}^{h-1}\E[(f_{j+1}-f_j)\one_{\cE_j}]
+ +\sum_{j=u}^{h-1}(b_{j+1}-b_j)\Prob(\cE_j).
+ \tag{18}\label{stop}
+\end{align}
+Here $f_u$ is fixed given the past. In using this inequality we repeatedly use the elementary recursion bound
+\[
+ x_h\le b+\sum_{j=u}^{h-1}c_jx_j,\quad b\ge0,\quad c_j\ge0
+ \quad\Longrightarrow\quad
+ x_h\le b\prod_{j=u}^{h-1}(1+c_j)
+ \le b\exp\left(\sum_{j=u}^{h-1}c_j\right).
+ \tag{19}\label{gron}
+\]
+Induction proves the product bound.
+
+\subsection{Dominant monomials}
+
+\begin{proof}[Proof of Lemma~\ref{lem:survival}]
+Take $N=2^q$ to be the largest power of two at most
+$s/[2(1+D)^2]$. If this quantity is smaller than $2$, enlarge the constant in \eqref{surviveprob} and stop. It suffices to use times $1,\ldots,N-1$ with the right side of \eqref{survive} enlarged to
+$h\sum_e|c_e|h^e/\sqrt N$.
+
+On each of the $q$ dyadic scales $[2^k,2^{k+1}]$, call a monomial dominant if throughout the real scale its absolute value is at least
+$\Lambda=16(g+1)^2$ times the absolute value of every other monomial. Zero coefficients are ignored. A scale with no dominant monomial is exceptional. To bound their number, for any pair of nonzero terms the logarithm to base two of their absolute ratio is affine in $\log_2 t$, with nonzero integer slope. The set where the ratio is between $\Lambda^{-1}$ and $\Lambda$ meets at most $2\log_2\Lambda+3$ dyadic scales. If every pair avoids that range on a scale, the largest term dominates there. Thus at most $O_g(1)$ scales are exceptional. Dominant degrees on successive nonexceptional scales cannot decrease. A constant-dominant scale implies that all earlier scales are constant-dominant.
+
+Group consecutive scales of the same dominant degree, assigning integer times $2^k,\ldots,2^{k+1}-1$ to each scale. An exceptional scale is a group on its own. Each group $[u,v]$ begins at a power of two and ends one before a power of two.
+
+On the possible initial constant-dominant group, absorb the sign into the increments and normalize the constant coefficient to $1$. Then $p$ is bounded below by a positive constant and
+\[
+ |p(t)-1|\le C_g t/v,\qquad
+ |p(t+1)-p(t)|\le C_g/v.
+\]
+Indeed $|c_e|v^e\le1/\Lambda$ for each $e\ge1$. For ordinary signed partial sums $Z_h$, summation by parts gives
+\[
+ Z_h\le C_g\left(\frac h{\sqrt N}
+                     +\frac1v\sum_{j<h}|Z_j|\right).
+\]
+Apply \eqref{gron} to $Z_h^+$, using the nondecreasing part of the right side involving $Z_j^-$ as the inhomogeneous bound up to each fixed $h$. We obtain the necessary event
+\[
+ Z_h\le f_h=C_g\left(\frac h{\sqrt N}
+                       +\frac1v\sum_{j<h}Z_j^-\right),
+ \qquad 1\le h\le v.
+ \tag{20}\label{constband}
+\]
+This boundary has all the monotonicity properties used in \eqref{lowerB}--\eqref{stop}. In particular, increasing an increment decreases or leaves fixed the negative-part terms in future boundaries.
+
+For a positive dominant degree, define the continuous piecewise linear function
+\[
+ \omega(t)=2^k+\frac{t-4^k}{3\cdot2^k},
+ \qquad 4^k\le t\le4^{k+1},\quad k\ge0.
+\]
+It is comparable to $\sqrt t$, and $t\omega'(t)/\omega(t)\le2/3$ away from the corners. If the dominant degree is $e\ge1$, the sum of the other absolute terms is at most $g/\Lambda$ times the dominant term. The derivative estimate for the other terms gives
+\[
+ \frac{tp'(t)}{p(t)}\ge\frac34,\qquad
+ \abs{\frac{tp'(t)}{p(t)}}\le C_g.
+\]
+The sign $\eta$ of $p$ is constant on this group. Therefore $b(t)=\omega(t)/|p(t)|$ is nonincreasing and
+$0\le b(t)-b(t+1)\le C_g b(t)/t$ within the group.
+
+Write $W_h=\max_{0\le j\le h}|\sum_{t=1}^j X_t|$ for the original ordinary partial sums. Summation by parts applied to each monomial shows that
+\[
+ \abs{\sum_{t<u}p(t)X_t}
+ \le 2 W_{u-1}\sum_e|c_e|u^e
+ \le C_g W_{u-1}|p(u)|.
+\]
+For $u\le j\le v$, the bound on the sum starting at $u$ is consequently
+\[
+ \sum_{t=u}^j p(t)X_t
+ \le C_g\left(|p(u)|W_{u-1}+\frac{j|p(j)|}{\sqrt N}\right).
+\]
+Multiply the summands by $b(t)$ using summation by parts. The initial contribution is bounded by $C_g\omega(u)W_{u-1}$ and the varying contribution by
+\[
+ \frac{C_g}{\sqrt N}\left(h\omega(h)+
+                  \sum_{t=u}^{h-1}\omega(t)\right).
+\]
+It follows that a necessary event for this group is
+\[
+ Z_h=\sum_{t=u}^h\eta\omega(t)X_t
+ \le f_h=C_g\left(\omega(u)W_{u-1}
+                       +\frac{h\omega(h)}{\sqrt N}\right).
+ \tag{21}\label{posband}
+\]
+Given the past this is a deterministic nondecreasing boundary.
+
+\subsection*{Survival within each group}
+
+For \eqref{constband}, $A_j=\sqrt j$ and the expected contribution of
+$Z_j^-\one_{\cE_j}$ is at most $B_j$. Equations \eqref{lowerB} and \eqref{stop} give a recursion with initial bound $O_g(1)$ and coefficients whose sum is at most
+\[
+ C_g\sum_{1\le j<v}
+ \left(\frac1{\sqrt{Nj}}+\frac1v+
+       \frac{b_{j+1}-b_j}{\sqrt j}\right)=O_g(1).
+\]
+The last series is bounded since $b_{j+1}-b_j\le C/j$ for unit weights. Thus
+\[
+ B_h\le C_g,\qquad \Prob(\cE_h)\le C_g/\sqrt h.
+ \tag{22}\label{constprob}
+\]
+The same argument applies to an ordinary walk with the smaller boundary zero, or with a deterministic nonnegative increasing boundary satisfying
+$f_1+\sum_{j<h}(f_{j+1}-f_j)/\sqrt j=O_g(1)$.
+
+For \eqref{posband}, conditional on the past,
+\[
+ A_j^2\asymp(j-u+1)(j+u),\quad
+ f_u+b_u+C\le C_g(u+\sqrt u W_{u-1}).
+\]
+Moreover $f_{j+1}-f_j\le C_g\sqrt{j/N}$ and
+$b_{j+1}-b_j\le C\sqrt{\log(ej)/j}$. For $u\le j\le2u$, divide these bounds by $c\sqrt{u(j-u+1)}$ and sum. The two resulting bounds are $O_g(\sqrt{u/N})$ and $O(\sqrt{\log(eu)/u})$. For $j>2u$ divide by $cj$ and sum, using $v<N$ and convergence of $\sum_j\sqrt{\log(ej)}j^{-3/2}$. The total coefficient sum in \eqref{stop} is $O_g(1)$. It follows from \eqref{gron} and \eqref{lowerB}, with a trivial bound when $h<2u$, that
+\[
+ \Prob(\cE_h\mid\cF_{u-1})
+ \le C_g\frac{u}{h+1}\left(1+\frac{W_{u-1}}{\sqrt u}\right),
+ \tag{23}\label{posprob}
+\]
+where $\cF_j$ is generated by the original increments through time $j$.
+
+\subsection*{Keeping the past in the estimate}
+
+Define $V_h=1+W_h^4/(h+1)^2$. For the two types of groups take respectively $\beta=1/2$ and $\beta=1$. We claim
+\[
+ \E[V_v\one_{\cE_v}\mid\cF_{u-1}]
+ \le C_g\left(\frac u{v+1}\right)^\beta V_{u-1}.
+ \tag{24}\label{Vbound}
+\]
+For the constant group $u=1$. The probability term follows from \eqref{constprob} or \eqref{posprob}. Divide the group into its dyadic scales $[a,2a-1]$. Let $Y_a$ be the maximum absolute partial sum of the original increments starting at $a$ in that scale. We have
+$\E Y_a^4\le Ca^2$. For completeness, the exponential moment bound and stopping at the first crossing give
+\[
+ \Prob(Y_a\ge x)\le 2\exp(-x^2/(2a)).
+\]
+Indeed the exponential of a partial sum multiplied by $\theta>0$, with the deterministic compensator $-\theta^2/2$ per increment in the exponent, is a nonnegative supermartingale. Expanding its stopped expectation through the finite horizon bounds a positive crossing by
+$\exp(-\theta x+a\theta^2/2)$. Optimize $\theta$ and apply the same argument to the negative walk. Integrating this tail proves the fourth moment bound.
+
+Since $\cE_v\subseteq\cE_{a-1}$, with $\cE_{u-1}$ the sure event, and $Y_a$ is independent of $\cF_{a-1}$,
+\[
+ \E[Y_a^4\one_{\cE_v}\mid\cF_{u-1}]
+ \le Ca^2\Prob(\cE_{a-1}\mid\cF_{u-1}).
+\]
+The conditional fourth-root norm is bounded by
+$C_g\sqrt a\,(u/a)^{\beta/4}V_{u-1}^{1/4}$. Summing these norms by the triangle inequality in $L^4$ gives at most
+\[
+ C_g\sqrt{v+1}\left(\frac u{v+1}\right)^{\beta/4}
+ V_{u-1}^{1/4},
+\]
+because $1/2-\beta/4>0$. The contribution of $W_{u-1}^4/(v+1)^2$ is bounded by $(u/(v+1))^2V_{u-1}$. This proves \eqref{Vbound}. The same argument with no survival condition and $\beta=0$ applies to an exceptional scale.
+
+\subsection*{Summing over coefficient choices}
+
+The derived events for any fixed arrangement of groups depend only on their endpoints, types and signs. They no longer involve the coefficients of $p$. Let $\ell_0,r,b$ be the numbers of constant-dominant, positive-dominant and exceptional scales. Then $q=\ell_0+r+b$ and $b\le C_g$.
+After deleting the exceptional scales, the nondecreasing dominant degrees give at most $1+g$ runs.
+Reinserting each exceptional scale can split one run and adds one exceptional group. Thus the total number of groups is at most $1+g+2b=O_g(1)$.
+Iterating \eqref{Vbound} gives for each arrangement a probability at most
+\[
+ C_g2^{-\ell_0/2-r}\le C'_g2^{-q/2-r/2}.
+\]
+For fixed $r,b$ the initial constant group has prescribed length. The exceptional scales can be placed in the remaining $r+b$ positions in at most $(r+b+1)^b$ ways. Nondecreasing positive degrees are specified by at most $g$ run lengths, and there are $O_g(1)$ sign choices per arrangement. Thus the number for fixed $r$ is at most $C_g(r+1)^{C_g}$. Summing gives
+\[
+ C_g2^{-q/2}\sum_{r\ge0}(r+1)^{C_g}2^{-r/2}
+ \le C'_g N^{-1/2}.
+\]
+The choice of $N$ proves \eqref{surviveprob}.
+\end{proof}
+
+\subsection{Local cut tests}
+
+Consider a boundary at $i$ in a partition optimal for response $z$ under either objective. The outward response sequences on its two sides are $z_{i+t}$ and $z_{i+1-t}$ for $t\ge1$. Suppose the adjacent pieces have length at least $s\ge d$ and their fits $P,Q$ have norms at most $H$ on their respective $s$ points next to the boundary.
+
+Moving $h\le s/2$ points from right to left using the old fits gives a nonnegative increase in cost. On the right, with $p(t)=P(i+t)-Q(i+t)$, this implies
+\[
+ \sum_{t=1}^h p(t)z_{i+t}
+ \le\frac12\sum_{t=1}^h p(t)(P(i+t)+Q(i+t)).
+\]
+The bound \eqref{norm} applies also to the extrapolated fit. The left side has a corresponding inequality with the roles exchanged and coordinates reversed. Thus on each side we can require the existence of a nonzero polynomial satisfying
+\[
+ \sum_{t=1}^h p(t)z_t^{\rm side}
+ \le \alpha_s h\sum_e|c_e|h^e,\qquad
+ \alpha_s=C_gH/\sqrt s,\quad 1\le h\le m\le s/2.
+ \tag{25}\label{test}
+\]
+If $P=Q$ as polynomials, transferring the points has zero fixed-fit cost. Optimality forces the refitting improvement to vanish. Fitting a constant correction on the receiving side shows that its residual sum after transfer is zero. Its original residual sum was zero, so the transferred residual sum is zero as well. For a right-to-left transfer this gives
+\[
+ \sum_{t=1}^h z_{i+t}
+ =\sum_{t=1}^h P(i+t)\le \alpha_s h
+\]
+by \eqref{norm}, including extrapolation from the left. The reversed transfer gives the corresponding inequality on the left. Hence \eqref{test} holds with $p=1$ on each side.
+
+The factor $1/\sqrt s$ in \eqref{test} occurs exactly once. In the parameterization of \eqref{survive}, the full-length test has $D=C_gH$ in observation units. Whenever a construction calls for this test with $s<d$ or $m=0$, omit the test and allow the candidate to pass this part.
+
+Suppose a homogeneous window of length comparable to $r\ge s$ has been residualized by its own least-squares polynomial. If the difference between this polynomial and the true one is bounded there by $C_g\sigma\sqrt{L/r}$, then \eqref{test} implies a raw-noise condition \eqref{survive} with horizon parameter $2m$ and
+\[
+ D_{\rm eff}\le C_g\left(
+       \frac H\sigma\sqrt{\frac m s}+\sqrt{\frac{Lm}{r}}\right).
+ \tag{26}\label{effective}
+\]
+This follows by bounding the change in the weighted sum by the uniform pointwise error times $h\sum_e|c_e|h^e$. A deterministic upper bound on \eqref{effective} allows Lemma~\ref{lem:survival} to be applied independently on the two sides. The fitted coefficients may depend on observations arbitrarily far away.
+
+For computation, fix the signs of $c_0,\ldots,c_g$ and normalize $\sum_e|c_e|=1$. The moment sums in \eqref{test} are available in a scan of the side. Each sign choice gives a system of $O_g(m+1)$ closed affine inequalities in fixed dimension.
+We invoke the deterministic fixed-dimensional linear programming theorem of Megiddo \cite{megiddo} as an external algorithmic input.
+The implementation bound used here is linear time in the number of inequalities, with linear working storage in the exact real arithmetic and comparison model, including degenerate instances of the bounded program below.
+This input is used for the construction-time bounds involving \eqref{test}. The necessity and probability estimates for the inequalities are independent of the algorithm used to decide feasibility.
+
+One can use bounded linear optimization for the feasibility decision. Write $x_e=|c_e|$, so $x$ ranges over the unit simplex, and write the test inequalities as $r_h(x)\le0$ with affine $r_h$. Minimize $v$ subject to $r_h(x)\le v$ and
+\[
+ 0\le v\le 1+\max_{h,e}|r_h(\mathbf e_e)|,
+\]
+where $\mathbf e_e$ are the simplex vertices. For $m\ge1$ this program is bounded and feasible, since every affine value on the simplex is a convex combination of its vertex values. Its minimum is zero exactly when the original weak inequalities are feasible. Equality constraints can be eliminated or represented by two inequalities. The decision includes a zero optimum even when the original feasible set has lower dimension. The constant number of sign choices has no effect on the order bound.
+
+When $H$ is a prescribed constant times $\sqrt{M_W^2+G}$, all coefficients within one such feasibility problem involve only one square root, including the factor $1/\sqrt s$ by combining the radicands. Arithmetic on $u+v\sqrt X$ uses two real words for fixed $X\ge0$. Sign comparison reduces to the signs of the parts and a comparison of their squares when needed. In division by a nonzero expression use its conjugate unless the norm is zero, in which case the denominator itself equals $2u$. The case $X=0$ is immediate. Thus no general real-root operation is needed.
+
+\begin{lemma}[Constant fits]\label{lem:constant}
+For $g=0$, with the nearest $s$ points on both sides in one homogeneous region, the probability of compatibility with an optimal cut having two neighboring lengths at least $s$ is at most $C/s$, without any prediction bound. A necessary test takes $O(s)$ time.
+\end{lemma}
+
+\begin{proof}
+After subtracting the common true mean and dividing by $\sigma$, let $m=\lfloor s/2\rfloor$. The fixed-fit comparisons, with a common choice of sign and the left sums negated relative to the right sums, require
+\[
+ S_h^+\le ah,\qquad S_h^-\le-ah,\qquad 1\le h\le m,
+ \tag{27}\label{slope}
+\]
+for a common real $a$ determined by the midpoint of the two fits. For equal fits the residual-sum argument gives equality. Subtracting an unknown constant merely shifts $a$, so existence can be tested on original observations by comparing the lower and upper bounds on $a$ for each sign.
+
+Exchange sides if necessary to make $a\ge0$ and group its possible values into $[r/\sqrt m,(r+1)/\sqrt m)$, $r=0,1,\ldots$. For the first side Lemma~\ref{lem:survival} bounds the probability by $C(r+2)/\sqrt m$. The second side must survive a zero boundary and finish at or below $-r\sqrt m$. The argument of \eqref{Vbound} for a zero boundary gives
+\[
+ \E\left[\left(1+\frac{W_m^4}{(m+1)^2}\right)
+          \one_{\{\max_{h\le m}S_h^-\le0\}}\right]\le C/\sqrt m.
+\]
+For a general $m$ the last dyadic scale in that argument can be stopped at $m$, using its full-scale fourth moment bound. Thus the second probability is at most $C/(\sqrt m(1+r^4))$. Multiply by independence and sum over $r$ and the finitely many sign and side choices. Bounded $s$ is immediate.
+\end{proof}
+
+\section{Projection extremes and removal of a local window}\label{sec:extremes}
+
+All probability calculations in this section use noise units, so that $\sigma=1$. The observable tests below retain their original observation units.
+
+\begin{lemma}[Low-rank tail]\label{lem:rank}
+If $T$ is a deterministic linear map with $\norm{T}_{\op}\le1$ and rank at most $D$, then for $0<\theta<1$,
+\[
+ \E\exp(\theta\norm{T\xi}^2/2)\le(1-\theta)^{-D/2}.
+ \tag{28}\label{rankmgf}
+\]
+In particular, for any fixed $B>0$, with probability at least $1-O_g(n^{-B})$,
+\[
+ \max_I\norm{\Pi_I\xi_I}^2\le B_gL
+ \tag{29}\label{coarse}
+\]
+for a suitable $B_g$ depending also on $B$.
+\end{lemma}
+
+\begin{proof}
+Let $Z$ be an auxiliary standard Gaussian vector on the range of $T$, independent of $\xi$. The Gaussian moment identity and independence in \eqref{sg} give
+\[
+ \E e^{\theta\norm{T\xi}^2/2}
+ =\E_Z\E_\xi e^{\sqrt\theta\ip{T^\top Z}{\xi}}
+ \le\E_Z e^{\theta\norm{T^\top Z}^2/2}
+ \le(1-\theta)^{-D/2}.
+\]
+Apply the estimate with $\theta=1/2$ to the at most $n^2$ projections in \eqref{coarse}.
+\end{proof}
+
+With $\theta=1-1/L$, for $2\le r\le n$, fixed $D,C$ and $\gamma\in\{1,2\}$, \eqref{rankmgf} implies
+\[
+ \Prob\{\norm{T\xi}^2\ge\gamma\log r-C\log L\}
+ \le C' L^{D/2+C/2}r^{-\gamma/2}.
+ \tag{30}\label{ranktail}
+\]
+The constant absorbs $\exp(\gamma\log r/(2L))$.
+
+\subsection{A lower tail for a block maximum}
+
+For general noise satisfying \eqref{sg} use disjoint blocks of length $m_0=L^6$. We may take the blocks from the fixed aligned collection $(am_0,(a+1)m_0]$. For any such block write $Z_J=\sum_{t\in J}\xi_t/\sqrt{m_0}$.
+
+\begin{lemma}[Block extremes]\label{lem:blocks}
+For $C_gL^{24}\le r\le n$, let a specified collection contain at least $c r/L^{14}$ disjoint blocks of length $m_0$, for a fixed $c>0$. For arbitrary deterministic shifts $a_J$, with failure probability at most $\exp(-c' L^{11/2})$,
+\[
+ \max_J |Z_J+a_J|^2\ge 2\log r-40\log L.
+ \tag{31}\label{blockext}
+\]
+The constants are uniform in the shifts and in the coordinate laws satisfying \eqref{sg}.
+\end{lemma}
+
+\begin{proof}
+Put $m=m_0$ and $x=\sqrt{2\log r-40\log L}$. It suffices to work for large $n$, when $1\le x\le C\sqrt L$. We prove the two one-sided lower bounds of order $(1+x)^{-1}e^{-x^2/2}$ for $Z_J$.
+
+For $\psi_t(u)=\log\E e^{u\xi_t}$, the sub-Gaussian tails bound the first three absolute exponential moments uniformly in a fixed neighborhood of zero. The moment generating function is at least $1$ there by convexity. Taylor expansion consequently gives, uniformly in $t$,
+\[
+ \psi_t(u)=u^2/2+O(|u|^3),\quad
+ \psi_t'(u)=u+O(u^2),\quad
+ \psi_t''(u)=1+O(|u|).
+\]
+Tilt the independent laws on the block by $u=x/\sqrt m$, with density factors $e^{u\xi_t-\psi_t(u)}$. In the tilted law, $Z_J$ has mean $x+O(x^2/\sqrt m)$ and variance $1+O(x/\sqrt m)$. The centered individual variables have uniformly bounded third absolute moments.
+
+Choose a fixed nonnegative smooth function supported in $(0,1)$, bounded above by one and equal to one on $[1/3,2/3]$. Evaluate it at $x(Z_J-x)$. Replace the centered tilted summands one by one by independent Gaussians with matching variances, retaining the tilted mean. Conditional Taylor expansion through order two cancels the constant, linear and quadratic differences. The sum of the third-order errors is $O(x^3/\sqrt m)$, since the third derivative in the normalized sum variable is $O(x^3)$ and there are $m$ summands of third absolute moment $O(m^{-3/2})$. For the matching Gaussian the expectation is at least $c/x$, by the stated mean and variance bounds. Since $x^3/\sqrt m=O(L^{-3/2})$, the tilted probability of $[x,x+1/x]$ is at least $c'/x$.
+
+Undoing the tilt on that interval contributes at least
+\[
+ \exp\left(-x(x+1/x)+\sum_{t\in J}\psi_t(u)\right)
+ \ge c e^{-x^2/2}.
+\]
+The same argument for $-\xi_t$ gives the other tail. Use the tail having the sign of $a_J$. The success probability per block is at least $cL^{20}/(r\sqrt L)$. Independence over blocks gives \eqref{blockext}.
+\end{proof}
+
+On a homogeneous window $W$ of length comparable to $r$, let $\nu_W$ be its fitted polynomial and put $z=y-\nu_W$. For the block maximum below take a collection as in Lemma~\ref{lem:blocks} contained in $W$. In noise units, on \eqref{coarse},
+\[
+ M_W(z)^2\le C_gL,\qquad
+ \sup_{t\in W}|\nu_W(t)-\mu_t|\le C_g\sqrt{L/r}
+ \tag{32}\label{resid}
+\]
+when $|W|\ge d$. The first estimate follows by restriction of the full-window noise fit and \eqref{obs}, or directly by \eqref{MW}. The second follows by \eqref{norm}. Hence a standardized block sum changes by at most $C_g\sqrt{Lm_0/r}$ when the window fit is removed in place of the true polynomial. Lemma~\ref{lem:blocks} gives
+\[
+ U=\max_J\frac{(\sum_{t\in J}z_t)^2}{|J|}
+ \ge 2\log r-C_g\log L.
+ \tag{33}\label{U}
+\]
+For a possibly nonhomogeneous $W$, the same assertion holds for residuals on $W$ if the blocks are inside $W$ and the window length is comparable to $r$. Indeed, the deterministic shifts are the standardized sums of $(I-\Pi_W)\mu_W$, and the removed noise fit has the same pointwise bound.
+
+For any polynomial number of the specified block collections, \eqref{coarse}, \eqref{resid} on homogeneous windows, and \eqref{U} hold simultaneously except on an event of probability $O_g(n^{-12})$, taking $B$ large enough in \eqref{coarse}. We denote the simultaneous event by $\cB$. Later uses may include further polynomially many collections of the same type. No independence will be inferred by conditioning on $\cB$.
+
+\subsection{Length grids and deletion}
+
+Use a length grid $\cG$ containing the left endpoint of each dyadic length band $[2^k,2^{k+1})$ and thereafter lengths spaced by
+\[
+ q_k=\max(1,\lfloor 2^k/L^4\rfloor)
+\]
+within the band. Only positive lengths up to $n$ are used. There are $O(L^5)$ grid lengths. Rounding down a length removes at most a fraction $L^{-4}$, and small lengths with unit spacing are exact.
+
+\begin{lemma}[Rounding]\label{lem:round}
+Suppose $I'\subset I\subseteq W$ is obtained by removing end portions of total length at most $\delta |I|$. Then
+\[
+ E_z(I)-E_z(I')\le C_g M_W(z)^2\sqrt\delta.
+ \tag{34}\label{round}
+\]
+For the length grid the loss is at most $C_g M_W(z)^2/L^2$.
+\end{lemma}
+
+\begin{proof}
+Use the fit $P$ on $I$ as a candidate on $I'$. The loss is at most
+$2\ip{z_{I\setminus I'}}{P_{I\setminus I'}}-\norm{P_{I\setminus I'}}^2$.
+Bound each of the at most two inner products by \eqref{obs} and \eqref{restrict}. For $|I|<d$ a nonempty removal has $\delta\ge1/d$ and the bound follows by enlarging the constant.
+\end{proof}
+
+Let $D_V$ denote the diagonal map retaining coordinates in $V$ and zeroing the others. All interval projections can be viewed as maps on the full coordinate space with zeros outside their supports. We use $I_{\rm op}$ for the identity operator when needed to avoid confusion with an interval.
+
+\begin{lemma}[Deletion]\label{lem:delete}
+Let $W$ be homogeneous, $Q$ the direct sum of a bounded number of projections on disjoint subintervals of $W$, and $V$ the nearest $m$ points on each side of a cut in $W$. Suppose every projection interval meeting $V$ has length at least $a$, $|W|\ge a$, and $m\le a/L^2$. Put
+\[
+ T=Q(I_{\rm op}-\Pi_W)D_{V^c}.
+\]
+On $\cB$, in noise units,
+\[
+ \left|\norm{Q(I_{\rm op}-\Pi_W)\xi}^2-\norm{T\xi}^2\right|
+ \le C_g.
+ \tag{35}\label{delete}
+\]
+The map $T$ is a contraction of rank at most $\rank Q$, and $T\xi$ is independent of the coordinates in $V$.
+\end{lemma}
+
+\begin{proof}
+For an interval $J\subset I$, duality and \eqref{restrict} give
+\[
+ \norm{\Pi_I D_J\xi}\le
+ C_g\sqrt{|J|/|I|}\norm{\Pi_J\xi_J}.
+\]
+The bounded short lengths are covered by increasing $C_g$.
+For $n\ge2$ we have $L\ge2$, so $2m\le a$ and $2m\le |I|$ for each projection interval $I$ meeting $V$, as well as for $I=W$. There are no cuts for $n=1$.
+Apply the estimate separately to the nonempty intersections with $V$, using \eqref{coarse}, to get
+\[
+ \norm{Q(I_{\rm op}-\Pi_W)D_V\xi}
+ \le\norm{QD_V\xi}+\norm{Q\Pi_WD_V\xi}
+ \le C_g\sqrt{Lm/a}.
+\]
+The second term includes the influence of $V$ through the window fit even on projection intervals disjoint from $V$. The original projected norm is $O_g(\sqrt L)$ by \eqref{coarse}. The difference of squares is therefore bounded by
+$C_g(L\sqrt{m/a}+Lm/a)$, proving \eqref{delete}. The remaining assertions follow from the definition.
+\end{proof}
+
+We will use this lemma in the following manner. On $\cB$, passing a joint test implies both a raw-noise survival event in $V$ and a large value of a projection depending only on $V^c$. Their unconditional probabilities can be multiplied. The failure probability of $\cB$ is added afterwards. This order is important even when the boundary in the observed test uses the data in the whole window.
+
+\section{A homogeneous signal and two specified cuts}\label{sec:stationary}
+
+We first give a direct homogeneous construction. Besides proving the last assertion of Theorem~\ref{thm:common}, it identifies the probability scale of two specified successive cuts.
+
+Throughout this section subtract the polynomial fitted on $(0,n]$, write the result as $z$, and use $M=M_{(0,n]}(z)$. These choices are observable for every input.
+
+\subsection{A necessary test for three consecutive pieces}
+
+\begin{proposition}\label{prop:pair}
+Fix $1\le p<i<n$ and positive integers $a,b$ with
+$a\le i-p<2a$ and $a\le b\le n-i$. There is an observable necessary condition for the occurrence of three consecutive pieces
+\[
+ A=(q,p],\qquad B=(p,i],\qquad D=(i,j],\qquad |D|\ge b
+ \tag{36}\label{triple}
+\]
+in any optimal partition of any window. Under the homogeneous model with \eqref{sg}, its probability is $\Ot_g(1/(ab))$.
+\end{proposition}
+
+\begin{proof}
+At $i$ require \eqref{test} on each side, with $s=a$, $H=C_gM$ and $m=\lfloor a/(4L^4)\rfloor$. The norm bound follows by restriction of the full fits on $B,D$ and \eqref{obs}. Skip the test if the scale is too small or $m=0$.
+
+For $b\ge C_gL^{24}$ use aligned interior blocks of length $m_0$ in the first $b$ points of $D$, leaving the last point unused. Let $U_{i,b}$ be their maximum standardized squared sum in coordinates $z$. For smaller $b$ set $U_{i,b}=0$. Isolating any such block $J$ among the three pieces, fitting a constant on it and zero on both outer portions gives the necessary inequality
+\[
+ E_z(A)+E_z(B)+E_z(D)\ge U_{i,b}.
+\]
+Define
+\[
+ A^*(p)=\max_{\ell\in\cG,\ \ell\le p} E_z((p-\ell,p]),
+ \qquad
+ D^*(i,b)=
+ \max_{\substack{\ell\in\cG\cup\{b\}\\ b\le\ell\le n-i}}
+ E_z((i,i+\ell]).
+\]
+Rounding $A$ and $D$ toward their common boundaries with $B$ gives the test
+\[
+ A^*(p)+E_z(B)+D^*(i,b)+C_g M^2/L^2\ge U_{i,b}.
+ \tag{37}\label{pairtest}
+\]
+The additional grid point $b$ ensures that the rounded right piece has length at least $b$.
+
+On $\cB$, formula \eqref{effective} bounds the raw-noise survival parameter by a constant, using $r=n$. By Lemma~\ref{lem:survival}, the two sides together have probability $\Ot_g(1/a)$. The same bound holds trivially when the survival test was omitted.
+
+Fix a pair of lengths attaining the maxima in \eqref{pairtest} and call the intervals $A',D'$. In applying a probability bound we take a union over all such grid choices. The projection
+$Q=\Pi_{A'}\oplus\Pi_B\oplus\Pi_{D'}$ has rank at most $3d$. The deletion window $V$ at $i$ misses $A'$ and meets only intervals of length at least $a$. Lemma~\ref{lem:delete} and \eqref{U} imply on $\cB$ that some grid choice satisfies
+\[
+ \norm{Q(I_{\rm op}-\Pi_{(0,n]})D_{V^c}\xi}^2
+ \ge 2\log b-C_g\log L.
+\]
+For small $b$ the desired bound for this part is trivial. Otherwise \eqref{ranktail} and the $O(L^{10})$ choices give probability $\Ot_g(1/b)$. This event is independent of the raw-noise survival event. Their product and the failure probability of $\cB$ prove the proposition.
+\end{proof}
+
+\subsection{Construction for prefixes and outer pieces}
+
+For each $i>0$ test possible lengths to the right in increasing dyadic order $b=1,2,4,\ldots\le n-i$. A test is passed if at least one of the following possibilities survives.
+\begin{enumerate}
+\item The preceding piece has length at least $b$. This case is available only if $i\ge b$. Require a local test at scale $b$.
+\item Its length is $\ell<b$ and it has a predecessor. For each such $\ell$ with $p=i-\ell\ge1$, use Proposition~\ref{prop:pair} with $a$ the largest power of two at most $\ell$.
+\item The preceding piece is the first prefix piece and has length $i<b$. Require a local test at the largest dyadic scale at most $i$.
+\end{enumerate}
+The local test alone in the first and third cases has probability $\Ot_g(1/b)$ and $\Ot_g(1/i)$ respectively, by the survival argument just given. The second case costs a harmonic sum of probabilities. Consequently the event $\mathcal P_{i,b}$ of passing satisfies
+\[
+ \Prob(\mathcal P_{i,b})\le
+ \Ot_g\left(\frac1b+\frac{\one_{\{i<b\}}}{i}\right).
+ \tag{38}\label{stationaryprob}
+\]
+Every edge in an optimal prefix partition starting at $i$ must pass all tests up to its own length. The first two cases also cover edges in arbitrary windows with at least two preceding pieces.
+
+Stop at the first failure $b$ and set $R_i=b-1$. If there is no failure set $R_i=n-i$. Put $R_0=n$. Include all $(i,j]$ with $j-i\le R_i$. For $i>0$,
+\[
+ R_i\le2\sum_{b\le n-i,\ b\ {\rm dyadic}} b\one_{\mathcal P_{i,b}}.
+\]
+Here and below the events may be defined even when an earlier failure prevents the algorithm from computing them. Summing \eqref{stationaryprob} gives
+\[
+ \E\sum_{i=0}^{n-1}R_i
+ \le\Ot_g(n)+\Ot_g\left(\sum_{b\le n,\ b\ {\rm dyadic}}
+                            b\sum_{1\le i<b}i^{-1}\right)
+ =\Ot_g(n).
+ \tag{39}\label{stationarysize}
+\]
+
+At a fixed $i,b$, share local tests for all preceding lengths in the same dyadic band. The sum of their tested scales is $O(b)$. The energy comparisons can be evaluated in $O_g(bL^5)$ time using the length grid, and the block maximum can be scanned in $O_g(b)$ time. The sum of the scales actually tested, including the first failure, is $O(R_i+1)$. This proves the corresponding expected construction bound. The forward graph has a linear-word representation. Moment tables, reach arrays and the reusable workspace for the local tests and scans take $O_g(n)$ words.
+
+Apply the construction to the reversed data as well. The reversed graph covers edges with at least two successors on arbitrary windows. For $k\ge4$ every edge has either two predecessors or two successors. For $k=3$ the only missing possibility is the middle edge.
+
+\subsection{Middle edges in the homogeneous case}
+
+Fix $B=(i,j]$ and a dyadic $b$ with $b\le j-i<2b$. For the adjacent pieces $A,D$ the isolation comparison gives
+$E_z(A)+E_z(B)+E_z(D)\ge U_{i,b}$, using blocks internal to $B$. Round all three lengths downward, keeping $i$ as the left endpoint of the rounded middle piece. Write $\ell'$ for the rounded length of $B$. A necessary condition is
+\[
+ A^*(i)+E_z((i,i+\ell'])+D^*(j,1)
+                      +C_g M^2/L^2\ge U_{i,b}.
+ \tag{40}\label{midstationary}
+\]
+We need consider only $i\ge1$ and $j<n$. For fixed $i,j$ the three rounded intervals are disjoint. On $\cB$, a fixed grid pair for the two outer lengths therefore requires a contraction of rank at most $3d$ to have squared norm at least $2\log b-C_g\log L$. By \eqref{ranktail} and a union bound, the probability of \eqref{midstationary} is $\Ot_g(1/b)$. Summing over $i$ and the $O(b)$ possible $j$ in each length band gives expected size $\Ot_g(n)$.
+
+For construction, precompute the arrays $A^*(i)$ and $D^*(j,1)$. For fixed $i,b,\ell'$, the possible $j$ form an integer range. Condition \eqref{midstationary} requests all entries of $D^*(j,1)$ in that range exceeding or equaling a known threshold. A binary interval tree storing the maximum in each subtree reports $z_0$ qualifying entries in $O((1+z_0)\log(2n))$ time. Decompose the query range into $O(\log(2n))$ subtrees and descend only when the stored maximum meets the threshold. Every further visited node is a reported-leaf ancestor or a child of one. Each rounded length belongs to a single dyadic band, so there are $O(nL^5)$ queries. Their total time excluding the output-dependent terms is $O_g(nL^6)$. The $U_{i,b}$ are available by range maxima on the block sums. The arrays and trees take $O_g(n)$ working words, with reported edges charged separately. This completes the homogeneous construction in Theorem~\ref{thm:common}.
+
+\subsection{A Gaussian refinement of the logarithmic losses}
+
+We record a more explicit bound for the homogeneous Gaussian construction. The argument also gives a second way of handling contact at a cut.
+
+Place the cut at coordinate zero, with adjacent lengths $N,R$ and $s=\min(N,R)\ge d$. Let $P,Q$ be the residual-coordinate fits, and $d_0=P(0)-Q(0)$. Write $S_h^+$ and $S_h^-$ for sums of the nearest $h$ responses on the right and left in outward order. Moving $h\le s/2$ points from the right to the left with fixed fits increases the cost by
+\[
+ \Delta_+=\sum_{J_+}(P-Q)(P+Q-2z).
+\]
+For $e=P-Q-d_0$, \eqref{norm} gives
+$\norm{e_{J_+}}\le C_g M(h/s)^{3/2}$. Together with
+$|\ip{e_{J_+}}{z_{J_+}}|\le M\norm{e_{J_+}}$, this yields
+\[
+ \Delta_+\le -2d_0S_h^+
+        +C_g|d_0|Mh/\sqrt s+C_g M^2(h/s)^{3/2}.
+ \tag{41}\label{fixedcontact}
+\]
+Refitting just the two constant terms after the move improves the fixed-fit objective by exactly
+\[
+ \frac{(S_h^+-\sum_{J_+}P)^2}{N+h}
+ +\frac{(S_h^+-\sum_{J_+}Q)^2}{R-h}.
+\]
+This uses the zero residual sums before moving. The denominator on the originally shorter side is at most $2s$, including when that side donated the points. Hence
+\[
+ \frac{(|S_h^+|-C_gMh/\sqrt s)_+^2}{2s}\le\Delta_+.
+\]
+Choose $\eta=\sgn d_0$ when $d_0\ne0$ and either sign otherwise. If $\eta S_h^+$ exceeds a sufficiently large multiple of $Mh/\sqrt s$, the terms involving $d_0$ in \eqref{fixedcontact} have nonpositive sum. Solving the last inequality, and repeating for the opposite transfer, gives the observable necessity of one common sign with
+\[
+ \eta S_h^+\le C_gMh^{3/4}s^{-1/4},\qquad
+ -\eta S_h^-\le C_gMh^{3/4}s^{-1/4}
+ \quad(1\le h\le s/2).
+ \tag{42}\label{curve}
+\]
+For $d_0=0$ the same argument bounds absolute sums. Replacing $s$ by a lower bound $a$ and restricting the horizon remains safe.
+
+For the Gaussian construction use \eqref{curve} in the local tests with the available lower bound $a$ on the neighboring lengths and $m=\lfloor a/(4L^2)\rfloor$. Omit this part when $a<d$ or $m=0$. On $\cB$ the raw-noise boundary is at most
+$f_h=C_g\sqrt L\,a^{-1/4}h^{3/4}$ in noise units. The subtracted polynomial contributes a linear term bounded by this expression. If $m\ge1$ then
+\[
+ f_1+\sum_{h<m}\frac{f_{h+1}-f_h}{\sqrt h}
+ \le C_g\sqrt L(m/a)^{1/4}\le C'_g.
+\]
+The ordinary stopped-sum bound following \eqref{constprob} gives two-sided probability $O_g(L^2/a)$, also valid for omitted short tests.
+
+Use the grid with $L^2$ in place of $L^4$, of size $O(L^3)$. In both \eqref{pairtest} and \eqref{midstationary} replace the rounding allowance $C_gM^2/L^2$ by
+\[
+ C_gM^2/L.
+\]
+Indeed the removed fraction can now be as large as $L^{-2}$, so \eqref{round} gives this deterministic allowance, with the constant covering all rounded pieces. In noise units it is $O_g(1)$ on $\cB$. The deletion error in \eqref{delete} is also $O_g(1)$ since $m\le a/L^2$.
+
+For this construction replace the block definition and its small-length convention by
+\[
+ U_{i,b}=
+ \begin{cases}
+ 0,&b\le L^2,\\
+ \displaystyle\max_{i+1<t<i+b}z_t^2,&b>L^2.
+ \end{cases}
+\]
+These singletons can be isolated in the comparisons giving \eqref{pairtest} and \eqref{midstationary}. For $b>L^2$ there are at least $cb$ available points for large $n$. Put $x^2=2\log b-4\log L$ when this quantity is positive. Integrating the standard Gaussian density over $[x,x+1/(1+x)]$ gives a tail lower bound $ce^{-x^2/2}/(1+x)$. The expected number of raw-noise exceedances is therefore at least $cL^2/(1+x)\ge c'L^{3/2}$. By independence the probability of none is at most $\exp(-c'L^{3/2})$. A nonpositive threshold is automatic. Removing the global noise fit changes each squared observation by $O_g(1)$ in noise units on \eqref{coarse}, by \eqref{norm} and the singleton bound in \eqref{coarse}.
+Intersect $\cB$ with these additional success events and continue to denote the intersection by $\cB$. A union bound over the polynomially many tests gives failure probability $O_g(n^{-12})$. On this intersection we have
+\[
+ U_{i,b}/\sigma^2\ge 2\log b-4\log L-O_g(1)
+\]
+for all tests, including $b\le L^2$.
+
+For each grid pair use the deletion map of Proposition~\ref{prop:pair}. The two-grid union costs $O(L^6)$, the threshold costs $O_g(L^2)$ in \eqref{ranktail}, and the rank costs $L^{3d/2}$. Multiply the resulting outside probability by the unconditional two-sided survival bound $O_g(L^2/a)$ and add the failure probability of $\cB$. This gives
+\[
+ \Prob(\text{test of Proposition~\ref{prop:pair} passes})
+ \le \frac{C_g L^{10+3d/2}}{ab}.
+ \tag{43}\label{explicitpair}
+\]
+For implementation precompute the left maxima, and for each $i$ use reverse cumulative maxima of the right grid energies to answer the dyadic lower-length queries. The grid includes every dyadic length. This energy precomputation costs $O_g(nL^3)$ in total, with the right grid workspace reused at each $i$. Singleton extremes use a range maximum tree. Each preceding length then needs only a constant-time energy comparison after the shared local tests. The curved inequalities can be compared by fourth powers after checking signs.
+
+In the first case of the prefix construction the passing probability is $O_g(L^2/b)$. In the second case summing \eqref{explicitpair} over preceding lengths costs a harmonic factor $O(L)$. In the third case the bound $O_g(L^2/i)$ contributes at most
+\[
+ C_gL^2\sum_{b\le n,\ b\ {\rm dyadic}}
+             b\sum_{1\le i<b}i^{-1}=O_g(nL^3)
+\]
+to the expected reach sum. The work at a tested scale is $O_g(b)$ apart from the range query, and even querying all dyadic scales costs $O(nL^2)$ in total. Charging the first failure as before, the harmonic factor and the sum over dyadic scales give
+\[
+ \E[T+|\mathcal H|]\le C_g n L^{12+3d/2}
+ \tag{44}\label{explicitstationary}
+\]
+for the homogeneous prefix construction. The precomputation and the third-case contribution are absorbed by this bound. For middle edges the two outer grids and the rank-$3d$ tail give a passing probability at most $C_gL^{8+3d/2}/b$ for fixed $i,j$. The rounded middle length is determined by $j-i$. Summing over $O(b)$ right endpoints per band and $O(L)$ bands, then allowing the logarithmic reporting cost, stays within \eqref{explicitstationary}. The $O(nL^3)$ range queries also fit this bound. The working space remains $O_g(n)$ words. For general \eqref{sg} we use the block maxima, the grid of relative width $L^{-4}$ and the suppressed-logarithm bounds.
+
+\section{Changing signals and a gain-restricted graph}\label{sec:local}
+
+We now use windows local to an endpoint. A long fit may extend far beyond a region of homogeneous signal. For this reason both the prediction bounds and the subtraction of a local polynomial enter the construction.
+Throughout this section the target partitions are optimal for one of the original objectives and satisfy $\Gamma(I)\le G$ on every piece when $g\ge1$. For $g=0$ we use the unrestricted long-piece test specified below.
+
+\subsection{The tests at one endpoint}
+
+For an endpoint $i$ and a dyadic radius $r\le\min(i,n-i)$ take a window $W$ containing $(i-r,i+r]$, of length at most $3r$ and contained in $(i-2r,i+2r]$ after clipping to the observation domain. The precise shared choice for computation is described below. Subtract its fit $\nu_W$, and write $z=y-\nu_W$, $M=M_W(z)$. Set
+\[
+ a=a(r)=\lfloor r/L^8\rfloor,\qquad
+ b=b(r)=\lfloor r/L^4\rfloor.
+ \tag{45}\label{localab}
+\]
+Radii below $C_gL^{24}$ pass unconditionally, with the fixed constant chosen to ensure $a\ge d$, $\lfloor b/2\rfloor\ge d$, $2a\le\lfloor b/2\rfloor$ and $a+b\le r$ on tested scales. For the finitely many small $n$ where these conventions leave no test, the complete graph is allowed.
+
+Suppose the desired right edge is $D=(i,j]$ of length at least $r$, with preceding piece $B=(p,i]$.
+
+\paragraph{The long preceding piece.}
+If $|B|\ge a$, Lemma~\ref{lem:predict} bounds the norms on the two boundary portions of length $a$ by $M+\sqrt G$. Use \eqref{test} with
+\[
+ s=a,\qquad H=\sqrt{2(M^2+G)},\qquad
+ \alpha_s=C_g\sqrt{2(M^2+G)/s},\qquad m=\lfloor s/2\rfloor.
+ \tag{46}\label{longtest}
+\]
+Denote this test alone by $\mathcal P^{\rm long}_{i,r}$. If $W$ is homogeneous and $G\le A\sigma^2L$, equations \eqref{resid} and \eqref{effective} give $D_{\rm eff}\le C_{g,A}\sqrt L$ on $\cB$. The two raw-noise survival probabilities give
+\[
+ \Prob(\mathcal P^{\rm long}_{i,r})\le\Ot_{g,A}(1/r).
+ \tag{47}\label{longprob}
+\]
+For $g=0$ use the test \eqref{slope} at scale $a$ in place of \eqref{longtest}. By Lemma~\ref{lem:constant}, \eqref{longprob} then needs no gain bound.
+
+\paragraph{The short preceding piece.}
+Suppose $\ell=i-p<a$ and there is a piece $A$ immediately before $B$. Here $B\subset W$. Use the aligned blocks of length $m_0$ internal to $(i,i+a]$, leaving at least one point at either end. Let $U_{i,r}$ be the maximum of their standardized squared sums in coordinates $z$. There are at least $c r/L^{14}$ such blocks.
+
+Lemma~\ref{lem:neighbor} bounds the norm of the fit on $D$ over its first $\lfloor r/2\rfloor$ points by $(1+\sqrt2)M$. If $|A|\ge b$, the same lemma bounds the fit on $A$ over its last $\lfloor b/2\rfloor$ points. Choose a maximizing block $J$. Enlarge the fitted polynomial of $A$ up to the point just before $J$, use a constant fit on $J$, and keep the fit of $D$ after $J$. This is a three-piece comparison. The extension of the fit on $A$ covers at most $2a$ points. Its norm there is at most $C_gM\sqrt{a/b}$ by \eqref{restrict}. The removed portion of the fit on $D$ has norm at most $C_gM\sqrt{a/r}$. On each changed portion $I$, its score in absolute value is at most
+$2M\norm{P_I}+\norm{P_I}^2$. Thus the old piece $B$ must have
+\[
+ E_z(B)\ge U_{i,r}-C_gM^2/L^2.
+ \tag{48}\label{short1}
+\]
+If $|A|<b$, both $A$ and $B$ are in $W$. Use zero on the entire portion before $J$, a constant on $J$, and the old fit on $D$ after $J$. The resulting inequality is
+\[
+ E_z(A)+E_z(B)\ge U_{i,r}-C_gM^2/L^2.
+\]
+By \eqref{round}, a common necessary condition in both cases is
+\[
+ E_z(B)+
+ \max_{\substack{h\in\cG,\ 1\le h\le b\\(p-h,p]\subseteq W}}
+ E_z((p-h,p]) + C_gM^2/L^2\ge U_{i,r}.
+ \tag{49}\label{shortenergy}
+\]
+The left side uses a nonnegative maximum, taken as zero when the range is empty. In the second case the rounded true $A$ is available.
+
+For this same $\ell$ let $s$ be its lower dyadic length. The fit on $B$ has norm at most $M$ on its own coordinates, and the fit on $D$ has norm at most $C_gM$ on the adjacent $s$ points by Lemma~\ref{lem:neighbor}. Require \eqref{test} on both sides at this $s$ with $H=C_gM$ and $m=\lfloor s/L^4\rfloor$. Omit this part when $s<d$ or $m=0$. Neither short-piece test requires a gain bound.
+
+\begin{lemma}[Joint test for a short piece]\label{lem:short}
+For homogeneous $W$, the probability that a fixed length $\ell<a$ passes both of the short-piece tests is at most
+\[
+ \Ot_g(1/(\ell r))+O_g(n^{-12}).
+ \tag{50}\label{shortprob}
+\]
+\end{lemma}
+
+\begin{proof}
+On $\cB$, the raw-noise survival parameter in \eqref{effective} is $O_g(1)$. The probability of two-sided survival in the nearest $m$ points is $\Ot_g(1/s)$. This also bounds the trivial event on omitted scales.
+
+For a fixed grid interval $A'$ in \eqref{shortenergy}, take
+$Q=\Pi_{A'}\oplus\Pi_B$, omitting the first term for an empty candidate. The deletion window misses $A'$, and $|B|\ge s$. Lemma~\ref{lem:delete} applies. The right side of \eqref{shortenergy} is at least $2\log r-C_g\log L$ in noise units on $\cB$, by \eqref{U}. The observed error allowance is $O_g(1)$ there. Hence some grid choice satisfies
+\[
+ \norm{Q(I_{\rm op}-\Pi_W)D_{V^c}\xi}^2
+ \ge 2\log r-C_g\log L.
+\]
+By \eqref{ranktail} and a union bound this outside event has probability $\Ot_g(1/r)$. Multiply the two unconditional probabilities and add $\Prob(\cB^c)$. Since $s\le\ell<2s$, this gives \eqref{shortprob}.
+\end{proof}
+
+The combined test passes if the long test passes or some $\ell<a$ passes both short tests. Summation of \eqref{shortprob} over $\ell$ and use of \eqref{longprob} give
+\[
+ \Prob(\text{combined test passes at }i,r)
+ \le\Ot_{g,A}(1/r)
+ \tag{51}\label{combined}
+\]
+on a homogeneous window. Constants for the unrestricted constant-fit case omit $A$.
+
+The short-piece comparisons use only intervals contained in $W$ for their fitted energy maxima and changed scores. The polynomials originally fitted on $A$ and $D$ may have been chosen using observations outside $W$. This is the reason for the local prediction estimate \eqref{neighbor}.
+
+\subsection{Forward and reversed graphs}
+
+At each $i>0$ test the dyadic radii in increasing order up to $\min(i,n-i)$, stopping at the first failure of the combined test. At such a failure set $R_i=r-1$, and otherwise set $R_i=n-i$. Again $R_0=n$. The graph consists of the edges of length at most $R_i$ starting at $i$.
+
+For a prefix, if $B$ has no predecessor then its length is $i\ge r$, so the long case applies. For an arbitrary window this forward construction is used for edges with at least two predecessors. All edges in these classes pass every required test. A radius unavailable because of the left endpoint of the observation domain does not cause an exclusion.
+
+Fix a signal partition in \eqref{model} and let $\mathcal K$ be its full set of at most $K$ cuts. Put
+\[
+ d_i=\min\bigl(\{i,n-i\}\cup\{|i-\tau|:\tau\in\mathcal K\}\bigr).
+\]
+The shared windows are homogeneous for $2r\le d_i$. Up to the largest dyadic radius $r_i\le d_i/2$, the expected sum of passed radii is $\Ot_{g,A}(1)$ by \eqref{combined}. To continue beyond that radius, the test at $r_i$ must have passed. The possible additional reach is at most $n$. Treat $d_i<2$ trivially. We obtain
+\[
+ \E R_i\le\Ot_{g,A}\left(1+\frac n{1+d_i}\right).
+ \tag{52}\label{reach}
+\]
+Within each true piece the sum of the reciprocals of one plus distance to its nearer boundary is at most $C\log(2n)$. Thus
+\[
+ \sum_i(1+d_i)^{-1}\le C(K+1)L,\qquad
+ \E\sum_iR_i\le\Ot_{g,A}((K+1)n).
+ \tag{53}\label{reachsum}
+\]
+At one radius, computing the fit, $M$, and $U$ by scans costs $O_g(r)$. The short-length loop takes $O_g(aL^5)$ operations for the grid maxima. Share the feasibility tests by dyadic $s$, so that their total time is $O_g(r)$. The long test has the same bound. The failed radius can be charged to the preceding passed scale or to the initial constant cost. These estimates and \eqref{reachsum} prove the expected construction time. Reversal covers the analogous class with two successors.
+
+\subsection{The middle edge with two free outer endpoints}\label{sec:middle}
+
+For an optimal three-piece partition $A,B,D$, write $B=(i,j]$. We have yet to preserve $B$. Its fit, which can be determined only after knowing both endpoints, need not be small on a window as long as the whole edge. The replacement losses in \eqref{replacement} will allow separate tests at the two endpoints.
+
+At the left endpoint $i$, record the first failed radius $r_0(i)$ of the \emph{long test alone}, over the available dyadic radii. Take $r_0(i)=+\infty$ if it never fails. At the right endpoint record $r_0^-(j)$ for the reversed test. These records are separate from the reach defined using the combined test.
+In particular, a successful short-piece alternative does not cancel a long-test failure.
+
+If $r_0(i)\le |B|$, the predecessor $A$ must have length less than $a(r_0(i))$. Hence at every available radius $r_0(i)\le r\le |B|$ its length is less than $a(r)$. Work in the residual coordinates of the left window at $i,r$, using the notation $M_{i,r}$ for its observable bound and $E_{i,r}$ for its energies. Define
+\[
+ A_{i,r}^{\max}=\max_{\ell\in\cG,\ 1\le\ell\le a(r)}
+                      E_{i,r}((i-\ell,i]).
+\]
+Write $D_{j,r}^{\max}$ for the corresponding reversed quantity.
+
+\begin{lemma}[Endpoint bounds]\label{lem:endpoint}
+At every such left radius,
+\begin{align}
+ \cL(A;B)&\le A_{i,r}^{\max}+C_g M_{i,r}^2/L^2,
+ \tag{54}\label{Aloss}\\
+ \max_J\cI(J;B)&\ge U_{i,r}-C_g M_{i,r}^2/L^2,
+ \tag{55}\label{Jgain}
+\end{align}
+where the blocks $J$ are those used in $U_{i,r}$. The first estimate holds at a right radius with $D$ in place of $A$.
+The left estimates require only that $A,B$ be adjacent optimal pieces with $|A|<a(r)$ and $|B|\ge r$ at the indicated available radius. They apply also when there is no piece following $B$.
+\end{lemma}
+
+\begin{proof}
+Let $Q=P_B-\nu_W$. The short piece $A$ is contained in the window. By Lemma~\ref{lem:neighbor}, the norm of $Q$ on the first $\lfloor r/2\rfloor$ points of $B$ is $O_g(M_{i,r})$. Extrapolation by \eqref{restrict} gives
+\[
+ \norm{Q_A}\le C_gM_{i,r}\sqrt{a(r)/r}.
+\]
+Expand $\norm{\Pi_Az_A-Q_A}^2$ and use \eqref{obs}. Its upper bound is
+$E_{i,r}(A)+C_gM_{i,r}^2L^{-4}$. Rounding gives \eqref{Aloss}.
+
+For $J$ in the first $a(r)$ points of $B$ we likewise have
+$\norm{Q_J}\le C_gM_{i,r}\sqrt{|J|/r}$. Projecting onto constants on $J$ gives
+\[
+ \norm{\Pi_J(z-Q)_J}^2
+ \ge \frac{(\sum_J z_t)^2}{|J|}-2M_{i,r}\norm{Q_J}.
+\]
+Since $|J|=L^6$ and $r\ge C_gL^{24}$, the error is at most the allowance in \eqref{Jgain}. The scores are the original quantities in \eqref{replacement} by their invariance.
+\end{proof}
+
+For each dyadic edge-length band $b\le j-i<2b$ form
+\begin{align}
+ X_i(b)&=\min_{\substack{r_0(i)\le r\le b\\r\ {\rm available}}}
+       \{A_{i,r}^{\max}+C_g M_{i,r}^2/L^2-U_{i,r}\},
+ \tag{56}\label{Xscore}\\
+ Y_j(b)&=\min_{\substack{r_0^-(j)\le r\le b\\r\ {\rm available}}}
+       \{D_{j,r}^{\max}+C_g M_{j,r}^2/L^2\}.
+ \tag{57}\label{Yscore}
+\end{align}
+Include every available dyadic radius in the indicated range at or above the testing threshold $C_gL^{24}$, including radii after the first long-test failure at which the long test itself is no longer evaluated.
+An empty minimum is $+\infty$. The constants cover the sum of the errors in Lemma~\ref{lem:endpoint}. Include the edge if
+\[
+ X_i(b)+Y_j(b)\ge0.
+ \tag{58}\label{middlecondition}
+\]
+To prove necessity, apply \eqref{absorb} with $q=2$ and maximize over the left blocks. For every allowed pair of left and right radii $r,s$, the sum of the corresponding expressions inside \eqref{Xscore} and \eqref{Yscore} is nonnegative by \eqref{Aloss}--\eqref{Jgain}. The quantities $\cL(A;B)$ and $\cL(D;B)$ used in this comparison refer to the same original fit on $B$ and are independent of the radii. Thus both minima can be taken separately. If a radius set is empty the test includes the edge.
+
+For the probability bound, fix $i,j$ and take the largest dyadic radius
+\[
+ r\le \tfrac18\min(j-i,d_i,d_j).
+ \tag{59}\label{middleradius}
+\]
+If no tested radius satisfies this bound, the desired estimate below holds trivially with a large enough power of $L$. Otherwise the two windows are homogeneous and disjoint, and $r\le b$. If either first failure is later than $r$, that endpoint passed its long test at the fixed radius $r$, an event of probability $\Ot_{g,A}(1/r)$. In the other case, \eqref{middlecondition} implies the inequality formed using $r$ at both ends. On $\cB$ it requires
+\[
+ A_{i,r}^{\max}+D_{j,r}^{\max}
+ \ge 2\log r-C_g\log L
+\]
+in noise units. For each length pair the two residualized projection maps have disjoint window supports. Their direct sum is a contraction of rank at most $2d$. Apply \eqref{ranktail} and sum over grid pairs. This gives
+\[
+ \Prob\{(i,j]\text{ is included by \eqref{middlecondition}}\}
+ \le \Ot_{g,A}\left(\frac1{1+\min(j-i,d_i,d_j)}\right).
+ \tag{60}\label{middleprob}
+\]
+The proof uses fixed radii in the probability estimates. It does not condition on the outcome of the search for the first failure. Summation of \eqref{middleprob} uses
+\[
+ \frac1{1+\min(j-i,d_i,d_j)}
+ \le\frac1{1+j-i}+\frac1{1+d_i}+\frac1{1+d_j}
+\]
+and \eqref{reachsum}. The expected number reported is $\Ot_{g,A}((K+1)n)$.
+
+\paragraph{Shared processing of the windows.}
+Group the cut indices at distance scale $r$ into aligned groups of $r$ consecutive indices, using $kr\le i<(k+1)r$. The common observation window is $((k-1)r,(k+2)r]$ clipped to $(0,n]$. It contains every required radius-$r$ window of an available endpoint in the group. Its length is at most $3r$ and its points lie within distance $2r$ of each such cut, with the usual integer endpoint convention. Reversal can use the reflected groups.
+
+For all groups at a given radius the sum of window lengths is $O(n)$. Compute a fit and the quantity \eqref{MW} once per group. Build within each group a maximum tree for the aligned block scores in the residual coordinates of its common window. Each $U_{i,r}$ then needs a range query in $O(\log(2n))$ time, with the allowed block positions determined by $i,a(r)$. Compute the grid maximum per endpoint in $O_g(L^5)$ operations.
+
+Run the individual long tests only through their first failures. The reach argument \eqref{reach}--\eqref{reachsum}, using \eqref{longprob} in place of \eqref{combined}, bounds their expected aggregate time. Keep updating the endpoint minima at larger radii without rerunning those tests. Process the dyadic length bands in increasing order, updating \eqref{Xscore} and \eqref{Yscore} at each radius. To report \eqref{middlecondition} build a maximum tree on $Y_j(b)$ and query
+\[
+ i+b\le j<i+2b,\qquad Y_j(b)\ge-X_i(b),
+\]
+restricting to endpoints with a possible successor. Infinite scores can be handled by flags. The reporting time is $O((1+z_0)\log(2n))$ per query with $z_0$ outputs. All arrays and trees can be reused at the next radius. The working space is $O_g(n)$.
+
+The forward graph, its reversal, and these reported middle edges prove the general assertion of Theorem~\ref{thm:common}. Overlapping outputs from the three constructions may be retained as a bounded-multiplicity edge stream. If a set is required, the forward and reverse reach arrays allow membership checks before an additional edge is emitted. A persistent linear-word encoding of all reported middle edges is not required for the working-space conclusion.
+
+\section{Certifying the gain restriction}\label{sec:reference}
+
+\begin{definition}
+A reference partition has $\kappa$ cuts, a function $\nu$ that agrees with a polynomial of degree at most $g$ on each of its pieces, and a bound $M$ such that
+\[
+ \norm{\Pi_J(y-\nu)_J}\le M
+ \tag{61}\label{reference}
+\]
+on every subinterval $J$ contained in one reference piece.
+\end{definition}
+
+\begin{theorem}[Reference partition exchange]\label{thm:exchange}
+Suppose \eqref{reference} holds. For any integer $t\ge2$ and any $k$ with $k-\lceil k/t\rceil\ge\kappa$, every piece of every optimal $k$-piece partition of every window satisfies
+\[
+ \Gamma(I)\le 2tM^2.
+ \tag{62}\label{exchange}
+\]
+\end{theorem}
+
+\begin{proof}
+Group the fitted pieces consecutively in groups of at most $t$, using $m=\lceil k/t\rceil$ groups. Denote the number of fitted pieces in group $j$ by $b_j$, the union by $W_j$, and the number of reference cuts strictly inside $W_j$ by $c_j$. Then
+$\sum b_j=k$ and $\sum c_j\le\kappa$. Write $e=y-\nu$ piecewise.
+
+Let $C_q(W_j)$ denote the minimum cost with $q$ pieces on $W_j$. Refining any $q$-piece partition by the reference cuts gives at most $q+c_j$ intervals. Refitting after refinement cannot increase cost. On each refined interval use the reference polynomial as the subtracted polynomial in the projection identity. This gives
+\[
+ C_q(W_j)\ge\norm{e_{W_j}}^2-(q+c_j)M^2.
+ \tag{63}\label{refinelower}
+\]
+If $c_j\le b_j-1$, the reference pieces in $W_j$ can be further divided into exactly $b_j$ nonempty pieces, since $|W_j|\ge b_j$. Thus $C_{b_j}(W_j)\le\norm{e_{W_j}}^2$. The original group is optimal for this count with its outer boundaries fixed. Comparing a split of any of its pieces with \eqref{refinelower} for $q=b_j+1$ bounds the improvement by
+$(b_j+1+c_j)M^2\le2tM^2$. A singleton requires no comparison.
+
+If some group has $c_j\le b_j-2$, it can be replaced by a reference refinement with $b_j-1$ pieces at cost at most $\norm{e_{W_j}}^2$. Its increase over the original cost is at most $(b_j+c_j)M^2\le2tM^2$ by \eqref{refinelower}. Use the saved piece to split any specified piece outside that group. Optimality proves the bound outside as well as inside.
+
+If there is no such group, then
+\[
+ \kappa\ge\sum_j c_j\ge\sum_j(b_j-1)=k-m\ge\kappa.
+\]
+All inequalities are equalities, so $c_j=b_j-1$ for every group. The first comparison now applies everywhere.
+\end{proof}
+
+For instance, when $\kappa=2,k=3,t=3$ there is just one group. The original three-piece optimum costs at most $\norm e^2$ on the window. A four-piece competitor has at most six pieces in the common refinement and costs at least $\norm e^2-6M^2$. This is the equality case of the theorem.
+
+Taking $t=2$ gives the range $k\ge2\kappa$, and $t=3$ gives $k\ge\lceil3\kappa/2\rceil$. For any fixed $\delta>0$, choose an integer
+$t\ge\max(2,(1+\delta)/\delta)$. If $k\ge\lceil(1+\delta)\kappa\rceil$, then $k/t\le k-\kappa$. Since the latter is an integer, \eqref{mapcert} follows.
+
+\subsection{Finding a reference partition}
+
+First assume that $\sigma$ is known. On a trial interval $I$ compute its fit $\nu_I$ and accept it when
+\[
+ \max_{J\in\cD(I)}\norm{\Pi_J(y-\nu_I)_J}^2
+ \le4B_g\sigma^2L,
+ \tag{64}\label{accept}
+\]
+with $B_g$ from \eqref{coarse} at failure probability $O_g(n^{-12})$. By Lemma~\ref{lem:observable}, an accepted interval satisfies \eqref{reference} with $M^2=4C_*^2 B_g\sigma^2L$. This implication is deterministic.
+
+Beginning at the leftmost unused point, double the trial length, clipping to the remaining length, until a failure or acceptance of the full remainder. Length one always passes. Between a passed length and the first larger failed length, retain a passed lower endpoint and a failed upper endpoint by binary subdivision until they are consecutive. Finalize the passed length. This procedure uses no monotonicity of \eqref{accept}. If the length finalized is $\ell$, every length inspected during that step is at most $2\ell$. Each test takes linear time in its length by Lemma~\ref{lem:observable}. The total time is $O_g(n\log(2n))$. The moment tables, the reference pieces and their fits, and reusable test storage take $O_g(n)$ words.
+
+On \eqref{coarse}, every homogeneous interval passes \eqref{accept}, since removing its polynomial fit changes each subinterval projection norm by at most the full-interval fitted noise norm. Every finalized interval other than the last therefore contains, in its one-point extension, a true cut. The possible cut positions for these extensions belong to disjoint sets, one for each finalized interval. Consequently the number $\widehat K$ of reference cuts satisfies
+\[
+ \widehat K\le K
+ \tag{65}\label{Kestimate}
+\]
+on this event.
+
+On an arbitrary input, Theorem~\ref{thm:exchange} applies with the observed $\widehat K$.
+If a target range is specified using an input bound $K_0$, return the complete graph when $\widehat K>K_0$. Otherwise the certified range contains the target range.
+With known scale and $K\le K_0$ the fallback adds at most $O_g(n^{-12})$ times the worst-case graph size and construction time in expectation.
+For $K>K_0$ this fallback need not be rare.
+If $K$ is only an analytical parameter, \eqref{Kestimate} is a high-probability assertion about the observed certificate. It does not turn the unknown $K$ into a deterministic input bound.
+
+\subsection{An unknown noise scale}
+
+For reference construction and the Gaussian search below, a constant-factor scale estimate suffices. Use disjoint blocks of $d+1$ points and form the $d$th finite difference $Z$ in each block. On a homogeneous block its deterministic part is zero, and
+\[
+ \E Z^2=v_d\sigma^2,\qquad \E Z^4\le C_g\sigma^4,\qquad
+ v_d=\sum_{a=0}^d\binom da^2.
+\]
+For a nonnegative random variable $U$, Cauchy--Schwarz applied on $\{U\ge \E U/2\}$ gives
+$\Prob(U\ge\E U/2)\ge(\E U)^2/(4\E U^2)$. Apply it to $Z^2$ and use the second moment for an upper tail. There exist fixed $c,C,p>0$ depending only on $g$ with
+\[
+ \Prob(|Z|\ge c\sigma)\ge p,\qquad
+ \Prob(|Z|> C\sigma)\le p/8.
+\]
+Let $m=\lfloor n/(d+1)\rfloor$ be the number of blocks. When $m\ge1$, compute $\widehat\sigma$ as the $\lceil pm/2\rceil$-th largest absolute difference, independently of any knowledge of $K$. The constants $c,p$ may be chosen as fixed positive rationals by decreasing them if necessary and choosing $C$ accordingly. Sorting takes $O_g(n\log(2n))$ time and $O_g(n)$ working words. At most $K$ blocks are contaminated. If $K\le pm/8$, then with probability $1-e^{-\Omega_g(m)}$,
+\[
+ c\sigma\le\widehat\sigma\le C\sigma.
+ \tag{66}\label{scale}
+\]
+Indeed the homogeneous indicators for the lower threshold have total mean at least $p(m-K)$, and those for the upper threshold have mean at most $pm/8$. The thresholds for failure differ from these means by fixed positive multiples of $m$, even after including all contaminated blocks in the upper count. For independent indicators the bound follows by applying Markov's inequality to the exponential of their centered sum. For an indicator $U$, the second derivative of $\log \E e^{sU}$ is a tilted variance at most $1/4$, so $\E e^{s(U-\E U)}\le e^{s^2/8}$. Multiplication and optimization give the required exponential decay. Rounding the rank affects only bounded $m$.
+
+If the estimate is unavailable or zero, use the complete graph. Otherwise replace $\sigma$ in \eqref{accept} by $\widehat\sigma/c$ and set
+\[
+ M^2=4C_*^2B_g(\widehat\sigma/c)^2L.
+\]
+Every accepted piece satisfies \eqref{reference} with this observed bound on every real input. When $K\le pm/8$, on \eqref{scale} and \eqref{coarse} all homogeneous intervals pass, $\widehat K\le K$, and $M^2\le C_g\sigma^2L$. This proves the simultaneous certificate guarantee for $K\le c_g n$ with a sufficiently small fixed $c_g>0$ and all sufficiently large $n$.
+
+For fixed $t$ use $G=2tM^2$ in Section~\ref{sec:local}. On the joint success event it is bounded by a deterministic $C_{g,t}\sigma^2L$. The long test \eqref{longtest} is monotone in $G$ and the short tests do not use $G$. Increasing $G$ can only delay a first long-test failure, thereby removing terms from the minima in \eqref{Xscore} and \eqref{Yscore}. Thus the passing events used for the resource estimates are bounded on the success event by those for the deterministic upper bound. One may apply the unconditional probability estimates for that bound and charge the worst-case resources on the exceptional event. The same reasoning applies with a supplied scale. For a target range specified by $K_0$ retain the fallback when $\widehat K>K_0$.
+
+For unknown scale and $K>pm/8$, the algorithm does not test this inequality. It may use a large $\widehat\sigma$, and the simultaneous probabilistic bounds on $M$ and $\widehat K$ are not asserted in this regime. For example, when $g=1$, alternate three-point blocks $(0,0,B)$ and $(B,B,0)$ in the signal and add independent fair signs of unit scale. Every absolute second difference on these blocks is at least $B-4$. The observed certificate remains deterministically valid whenever constructed.
+Since $K>pm/8$ implies $K=\Omega_g(n)$ for large $n$, the worst-case $\Ot_g(n^2)$ size and time, including a possible complete graph, are within $\Ot_g((K+1)n)$.
+Together with the small-$K$ analysis, this proves the resource assertion of Theorem~\ref{thm:cert} for every $K$ when using the observed certificate alone, and for every $K\le K_0$ when using the additional fallback for a prescribed $K_0$.
+A deterministic guarantee for an externally prescribed penalty range still requires its numerical upper endpoint, or the correct scale for converting that endpoint to observation units.
+
+\section{All prefix counts and ties}\label{sec:ties}
+
+We prove Theorem~\ref{thm:support}. The large-count part follows from the previous construction, while the small-count part requires control of tied last edges.
+
+\begin{lemma}[Non-atomic coordinates]\label{lem:nonatom}
+For independent non-atomic coordinates and fixed $j,k$, almost surely at most $d$ distinct last edges occur in optimal $k$-piece partitions of $(0,j]$.
+\end{lemma}
+
+\begin{proof}
+The projection of a partition is the direct sum of its piece projections. Distinct projection matrices give a nonzero quadratic polynomial as the difference of their scores. A nonzero polynomial in independent non-atomic coordinates is almost surely nonzero. To see this, regard it as a polynomial in the last coordinate. At least one nonzero coefficient polynomial is nonzero almost surely by induction, and the resulting nonzero univariate polynomial has finitely many roots. There are only finitely many partitions. Thus all tied optima have the same projection space almost surely.
+
+Suppose two last lengths are $p<q$ with $q\ge d+1$. If $p\le d$, the unit vector at point $j$ belongs to the space with the short last piece and cannot be a polynomial evaluation vector on the long last piece, which has at least $d$ preceding zeros. If $p\ge d$, use the vector equal to one on the last $p$ points and zero elsewhere. A polynomial equal to one on the last $d$ points is identically one, contradicting the preceding zero on the longer interval. Thus a last length greater than $d$ determines the last edge uniquely within a common space. Otherwise there are at most $d$ possible lengths.
+\end{proof}
+
+\begin{lemma}[Identically distributed noise with atoms]\label{lem:atomic}
+Let $g\ge1$ and suppose the independent identically distributed noise has positive variance. For every deterministic signal and fixed $j,k$, the expected number of distinct last edges of tied optimal $k$-piece prefix partitions is $O_{g,\cL}(\log(2j))$.
+\end{lemma}
+
+\begin{proof}
+Group feasible last lengths into dyadic bands $r\le j-i<2r$. We prove a constant expectation per band.
+Empty bands contribute zero. Bounded $r$ needs only the trivial bound, so in the arguments below we may assume $r\ge d$ and enlarge the lower threshold on $r$ by a degree-dependent constant when needed.
+Every candidate in the band contains the common suffix of length $r$. Its preceding optimal score, with $k-1$ pieces, depends only on coordinates outside that suffix. For $k=1$ the conclusion is immediate, so we may assume $k\ge2$ and discard infeasible preceding states.
+
+Suppose first that the noise law has two distinct atoms $\alpha,\beta$. We condition on information that fixes the suffix response moments of orders $0,\ldots,g-1$ while retaining randomness in the moment of order $g$.
+
+For a base point $t_0$ and positive integer spacings $h_1,\ldots,h_g$, take distinct positions
+\[
+ t_0+\sum_{a\in S}h_a,\qquad S\subseteq\{1,\ldots,g\}.
+\]
+Consider a configuration with noise $\alpha$ on even-cardinality subsets and $\beta$ on odd-cardinality subsets, and the reversed configuration. The alternating finite-difference identity gives zero change of the lower moments when the two configurations are interchanged. The absolute change at degree $g$ is
+\[
+ \sigma|\alpha-\beta|\,g!\prod_{a=1}^g h_a.
+ \tag{67}\label{swap}
+\]
+This identity follows by applying each first-difference operator to a monomial, reducing its degree by one and multiplying its leading coefficient by the current degree and the spacing. The deterministic signal has no effect on the change. Both configurations have the same probability, a fixed positive number, because they contain equal numbers of the two atoms.
+
+Let $m=2^{g-1}$ and take $h_a=2^{a-1}$ for $1\le a<g$. Their subset sums fill $0,\ldots,m-1$. Put $q=\lfloor r/(4m)\rfloor$. In the first half of the suffix place $\lfloor q/2\rfloor$ disjoint configurations with $h_g=m$, each occupying $2m$ consecutive points. In the last $2qm$ points use $q$ configurations with $h_g=qm$, pairing the corresponding $m$-point blocks of two consecutive stretches of length $qm$. All configurations are pairwise disjoint. For sufficiently large $r$ there are $\Theta_g(r)$ in each group, and the first group has fewer than $q$ configurations.
+
+Reveal which configurations realize one of the two alternating patterns. Reveal all observations outside the usable configurations. Conditional on this information the orientations of the usable configurations are independent fair bits. The counts $N_1,N_2$ of usable configurations are each at least $c_{g,\cL}r$ except with probability $e^{-\Omega_{g,\cL}(r)}$, by the indicator concentration bound used for \eqref{scale}. For the highest suffix moment $Z$ the conditional law has the form
+\[
+ Z=Z_0+c_0(B_1+qB_2),
+ \tag{68}\label{twobin}
+\]
+where $c_0\ne0$ and $B_1,B_2$ are independent fair binomials with parameters $N_1,N_2$. Since $N_1<q$, different pairs of binomial values yield different values of $Z$. The largest atom of a fair binomial of parameter $N$ is at most $C/\sqrt{N+1}$. For example, the central mass at $2m'$ is
+$\prod_{a=1}^{m'}(1-1/(2a))\le C/\sqrt{m'+1}$, and the odd case follows by averaging adjacent masses. Consequently, on the stated good count event,
+\[
+ \sup_z\Prob(Z=z\mid\text{revealed information})\le C_{g,\cL}/r.
+ \tag{69}\label{antiatom}
+\]
+
+Given the revealed information, the total score for candidate $i$ is a quadratic
+\[
+ f_i(Z)=a_i Z^2+b_iZ+c_i,\qquad
+ a_i=(G_{(i,j]}^{-1})_{gg},
+ \tag{70}\label{quadscore}
+\]
+where $G_I$ is the Gram matrix of $1,t,\ldots,t^g$ on $I$. Indeed only the last response moment varies, and the preceding optimal projection score is fixed. We are using the sum of projection energies, so no separate response-square term is needed.
+
+These leading coefficients are strictly decreasing as the last length increases. By the Schur complement,
+\[
+ a_i^{-1}=\min_{\deg R<g}\sum_{t=i+1}^j(t^g-R(t))^2.
+\]
+If the minimum did not strictly increase upon adding a point $x_0$ on the left, the original monic orthogonal polynomial $P(t)=t^g-R(t)$ would vanish at $x_0$. Then $P(t)=(t-x_0)Q(t)$ with $\deg Q=g-1$. Orthogonality would give
+\[
+ 0=\ip{P}{Q}=\sum_{t=i+1}^j(t-x_0)Q(t)^2>0,
+\]
+a contradiction. Here the original interval has at least $d$ points.
+
+We use an upper-envelope counting argument that charges individual contacts, including ties that need not produce an interval of the envelope.
+For $1\le m'\le r$ quadratics in the band, insert them into their upper envelope in decreasing order of leading coefficient.
+After the first insertion, the difference between a newly inserted quadratic and the old envelope is the minimum of finitely many strictly concave quadratics with a common positive strong concavity constant for this insertion. The minimum retains strong concavity, by applying the concavity inequality to each function and then taking the minimum. Its zero set has at most two points, since three zeros would contradict strict concavity at the middle one. If $m(z)$ curves attain the final maximum at $z$, each except the earliest inserted one can be charged to a zero at its insertion. Hence
+\[
+ \sum_{z:\,m(z)\ge2}(m(z)-1)\le2(m'-1).
+ \tag{71}\label{envelope}
+\]
+In particular tangencies and multiple ties are included. Combining \eqref{antiatom} and \eqref{envelope} gives conditional expected multiplicity at most $1+2C_{g,\cL}(m'-1)/r$. The exceptional count event contributes at most $r e^{-\Omega_{g,\cL}(r)}$. A global optimum in this band necessarily maximizes the band score, proving the desired bound for two or more atoms.
+
+If there is exactly one atom of mass $p<1$, reveal the indicators of membership in the atomic component on the suffix. Unless all belong to it, select one non-atomic coordinate by these indicators and fix the others. Its conditional law is non-atomic. Scores are quadratics in that coordinate.
+Since $j-i\ge r\ge d$, every last-piece Gram matrix is invertible.
+Among lengths in the same residue class modulo $d$, two distinct lengths give Gram matrices whose difference in the direction of extension is positive definite, since at least $d$ points were added. Their inverses are strictly ordered in the reverse direction, as follows by conjugating by the square root of the smaller positive definite matrix. The quadratic coefficients, obtained by evaluating the inverse form on the nonzero design vector of the selected coordinate, are therefore unequal. Almost surely at most one candidate in each of the $d$ classes can tie for the maximum. This bounds the band expectation by $d+rp^r$. The case of no atoms follows from Lemma~\ref{lem:nonatom}. Summation over bands completes the proof.
+\end{proof}
+
+For illustration, when $g=2$ the configurations on $t_0,t_0+1,t_0+m,t_0+m+1$ are $(\alpha,\beta,\beta,\alpha)$ and $(\beta,\alpha,\alpha,\beta)$. The difference of their second moments in noise coordinates is $2m(\alpha-\beta)$, and the changes of the zeroth and first moments vanish. The two choices of the last spacing in the proof give the separated binomial weights in \eqref{twobin}.
+
+Under \eqref{sg} there is a uniform bound on the mass of any single atom. For any real $a$, Cauchy--Schwarz and the third and fourth moment bounds following \eqref{sg} give
+\[
+ \begin{aligned}
+ (1+a^2)^2
+ &\le \Prob(\xi_t\ne a)\,\E(\xi_t-a)^4\\
+ &\le \Prob(\xi_t\ne a)(3+6a^2+a^4).
+ \end{aligned}
+\]
+Since $3(1+a^2)^2\ge3+6a^2+a^4$, every atom has mass at most $2/3$. In particular the one-atom band bound above is at most $d+r(2/3)^r$. For two or more atoms our configuration argument uses the probabilities of two specified atoms. Its constants may depend on the law. We do not establish that such dependence is necessary under \eqref{sg}.
+
+\begin{proof}[Proof of Theorem~\ref{thm:support}]
+On \eqref{coarse} the true signal partition, with its true polynomials, is a reference partition with $M^2=B_g\sigma^2L$. Theorem~\ref{thm:exchange} with $t=2$ gives the gain bound $4B_g\sigma^2L$ simultaneously for all $k\ge2K$. Theorem~\ref{thm:common} bounds their expected support by the expected candidate size, plus at most $n^2\Prob(\cB^c)$ for failure of the certificate.
+
+Every edge in an optimal prefix partition is the last edge of an optimal partition of the prefix through its own endpoint, at the count used up to that point. Otherwise improving that prefix would improve the original partition. For $k<2K$ apply Lemma~\ref{lem:nonatom} or Lemma~\ref{lem:atomic} to all the appropriate endpoint and count pairs. Their contribution is at most $O_{g,\cL}((K+1)nL)$. For $g=0$ Theorem~\ref{thm:common} already handles all counts. Finally any penalized optimum is optimal at its own count. This proves \eqref{supportbound}.
+\end{proof}
+
+\subsection{Why non-atomicity alone is insufficient}
+
+The hypothesis \eqref{sg} was used for the large-count bound. The following example shows why it cannot simply be discarded while retaining independence, centering and unit variance.
+
+\begin{proposition}\label{prop:nonatomcounter}
+There are independent non-atomic, mean-zero, variance-one coordinates for which the zero signal in constant regression has expected all-count prefix support $\Omega(n^2)$.
+\end{proposition}
+
+\begin{proof}
+Put $a_t=10^{-t}$. Whenever $0.9a_t\le y_t\le1.1a_t$ for all $t$, the unique optimal partition of any prefix with $k$ pieces isolates the first $k-1$ observations. Its cost is at most $1.21a_k^2/(1-10^{-2})$. In any different partition the first nonsingleton begins at some $t\le k-1$, and just its first two observations have cost at least
+$(0.9-0.11)^2a_t^2/2>0.31a_t^2$. The proposed cost is less than $0.013a_t^2$. Varying $k,j$ gives every edge $(k-1,j]$.
+
+For each coordinate put
+\[
+ v_t=a_t^2/300,\qquad
+ p_t=\frac{a_t^2}{1-v_t+a_t^2},\qquad
+ b_t=-\frac{1-p_t}{p_t}a_t.
+\]
+Independently choose center $a_t$ with probability $1-p_t$ and $b_t$ with probability $p_t$, and add an independent uniform variable on $[-a_t/10,a_t/10]$. The mean is zero and the variance is
+$v_t+(1-p_t)a_t^2/p_t=1$. The distributions are non-atomic. Since $\sum_t p_t<\infty$ and every $p_t<1$, the probability of selecting all the positive centers through time $n$ is bounded below by a fixed positive constant. On that event all the deterministic inequalities hold.
+\end{proof}
+
+\section{Exact Gaussian search for all prefix two-piece problems}\label{sec:search}
+
+We give a branch-and-bound search indexed by intervals of candidate cuts for each right endpoint. The upper bound on a candidate interval can be calculated without evaluating each cut. Its accuracy in the probability analysis will be established by small deterministic shifts of the observations.
+The exact search and the candidate construction share this upper bound. The latter uses approximate terminal scores to screen candidates while retaining every exact maximizer.
+
+\subsection{An upper bound computable on an integer interval}
+
+Fix $j\ge2$ and write
+\[
+ F_j^y(i)=E_y((0,i])+E_y((i,j]),\qquad
+ F_j^*=\max_{1\le i<j}F_j^y(i).
+ \tag{72}\label{twoF}
+\]
+For fixed polynomials $P,R$ let
+\[
+ \Phi_y(i;P,R)=S_y((0,i],P)+S_y((i,j],R).
+\]
+Its maximum over the two polynomials is $F_j^y(i)$.
+
+Take an aligned dyadic interval of candidate positions $J=(u,v]\subseteq(0,j-1]$, with $h=v-u$. It also denotes the observation interval on those coordinates. Let $\nu_J$ be the fit on $J$, replace $y$ by $\nu_J$ there to obtain $\bar y$, and put $e=y-\bar y$. Since $e_J$ is orthogonal to polynomials through degree $g$, for $i\in J$,
+\[
+ \Phi_y(i;P,R)-\Phi_{\bar y}(i;P,R)
+ =2\sum_{u<t\le i}e_t(P(t)-R(t)).
+ \tag{73}\label{zeroMom}
+\]
+This identity removes the common part of the two fits from the error.
+
+Intervals with $h<h_g$, for a fixed $h_g\ge 2d+2$, will be processed directly. Otherwise choose $d$ integer interpolation points $x_1,\ldots,x_d$ in $J$ with mutual separations at least $c_gh$ when $d>1$. Equally spaced rounded positions suffice. Lagrange interpolation in coordinates divided by $h$ gives
+\[
+ \sup_{x\in J}|Q(x)|\le C_g\sum_{m=1}^d|Q(x_m)|
+ \tag{74}\label{interp}
+\]
+for every polynomial of degree at most $g$. For $d=1$ take any one point. Abbreviate $M_J(e)$ from \eqref{MW} to $M_J$. By projecting the partial response in \eqref{zeroMom} and using \eqref{interp},
+\[
+ |\Phi_y-\Phi_{\bar y}|
+ \le 2C_g M_J\sqrt h\, S(P-R),\qquad
+ S(Q)=\sum_{m=1}^d|Q(x_m)|.
+ \tag{75}\label{errorsearch}
+\]
+
+Use either the known scale as $\widehat\sigma$ or the estimate \eqref{scale}. We assign a finite bound only if
+\[
+ M_J^2\le B'_g\widehat\sigma^2 L
+ \tag{76}\label{searchtest}
+\]
+and the two auxiliary intervals of length
+\[
+ H_h=\lceil C_H L^4 h\rceil,\qquad
+ I_-=(u-H_h,u],\qquad I_+=(v,v+H_h]
+ \tag{77}\label{aux}
+\]
+fit in $(0,j]$. Here $C_H$ is any fixed sufficiently large integer, in particular large enough to guarantee both side lengths at least $d$. Choose $B'_g$ sufficiently large that all homogeneous $J$ pass \eqref{searchtest} on \eqref{coarse} and \eqref{scale}, by \eqref{resid}. For the known scale use $c=C=1$ in \eqref{scale}. Select a deterministic arithmetic value $T_h$ with
+\[
+ C_g\sqrt{B'_g}\,\widehat\sigma\sqrt{hL}
+ \le T_h\le C'_g\widehat\sigma L\sqrt h,
+ \tag{78}\label{Th}
+\]
+using the constant from \eqref{errorsearch} on the left. An integer constant times $\widehat\sigma L$ times the smallest power of two at least $\sqrt h$ suffices.
+
+For an eligible interval define
+\begin{align}
+ U_\varepsilon(i)&=\max_{P,R}
+ \left\{\Phi_{\bar y}(i;P,R)
+       +2T_h\sum_{m=1}^d\varepsilon_m(P(x_m)-R(x_m))\right\},
+ \notag\\
+ U_j(J)&=\max_{\varepsilon\in\{-1,1\}^d}\max_{i\in J}U_\varepsilon(i).
+ \tag{79}\label{uppersearch}
+\end{align}
+For an ineligible nonterminal interval use $U_j(J)=+\infty$. From \eqref{errorsearch}--\eqref{Th},
+\[
+ U_j(J)\ge\max_{i\in J}F_j^y(i)
+ \tag{80}\label{safeupper}
+\]
+for every real input. No success event for the scale estimate is needed here.
+
+\begin{lemma}[Integer maximization]\label{lem:rational}
+Given the interval fit, moment tables and eligibility data, a finite upper bound \eqref{uppersearch} can be calculated using $O_g(\log(2n))$ arithmetic operations and comparisons.
+\end{lemma}
+
+\begin{proof}
+For a moment of order $r$ on the left the replaced data give
+\[
+ \sum_{t\le u}t^ry_t+\sum_{u<t\le i}t^r\nu_J(t).
+\]
+The second sum is a polynomial of bounded degree in $i$. Indeed sums of powers have polynomial antiderivatives for the forward difference operator, obtained successively by cancelling leading terms. The normal equations for $\nu_J$ give, for $0\le r\le g$,
+\[
+ \sum_{t\in J}t^r(\nu_J(t)-y_t)=0,\qquad
+ \sum_{t\le j}t^r\bar y_t=\sum_{t\le j}t^ry_t.
+\]
+Thus the right moment is the original total through $j$ minus the replaced left moment. The correction in \eqref{uppersearch} adds the fixed vector
+$T_h(\sum_m\varepsilon_m x_m^r)_{r=0}^g$ on the left and subtracts it on the right. The two Gram matrices have polynomial entries in $i$.
+
+For fixed signs, maximizing each strictly concave quadratic in the coefficients gives the inverse Gram quadratic form of its corrected moment vector. The adjugate formula writes the sum as $A(i)/B(i)$ with bounded degrees and $B(i)>0$ at every candidate integer. The sign of its adjacent difference is the sign of the polynomial
+\[
+ A(i+1)B(i)-A(i)B(i+1).
+\]
+The sign intervals of a fixed-degree polynomial on an integer range can be obtained recursively from the sign intervals of its first difference. The degree drops at each step. On each resulting monotone range binary searches locate the negative, zero and positive parts, with endpoints included where ranges meet. A zero polynomial is recognized from its coefficients. The number of ranges at each step is bounded in terms of the original degree, by this fixed-depth recursion. The total work is $O_g(\log(2n))$. Evaluate the rational function at the resulting monotonicity endpoints, allowing a constant range to attain its maximum anywhere. There are $2^d$ sign choices.
+\end{proof}
+
+\subsection{Two versions of the search}
+
+Decompose the positions $1,\ldots,j-1$ into maximal aligned dyadic intervals, at most $O(L)$ of them. Maintain a maximum priority queue of nonterminal intervals with their upper bounds. Split a selected interval into its two dyadic children. Whenever a terminal interval is generated, evaluate its candidates directly by the rule of the chosen version. The queue initially contains the nonterminal members of the decomposition, with the initial terminal intervals handled in the same way as generated ones.
+
+In the exact version, a terminal candidate $i$ receives lower and upper values both equal to $F_j^y(i)$. Keep the largest lower value $M_j$ seen so far, initially $-\infty$. Continue selecting the largest queue bound while it is at least $M_j$. At termination the largest lower value is the optimum. Subtracting it from $\norm{y_{(0,j]}}^2$ gives the minimum cost. Recording all maximizing candidates is also possible.
+
+For the candidate construction, use the following approximate terminal rule when $\widehat\sigma>0$.
+\[
+ \eta=c_\eta\widehat\sigma^2n^{-36},\qquad
+ \alpha=\frac{\eta}{1+2\sum_{t=1}^n|y_t|+\eta},\qquad
+ \widetilde y=y+\alpha e_1.
+ \tag{81}\label{tinydelta}
+\]
+Here $e_1$ is the first coordinate vector and $c_\eta>0$ is a sufficiently small fixed constant.
+The sum of absolute observations is calculated once for all prefixes. The change of the first observation gives a fixed correction to each prefix response moment, so modified scores can also be evaluated in $O_g(1)$ operations per cut.
+Calculate only the modified response scores at terminals, with bounds
+\[
+ l_i=F_j^{\widetilde y}(i)-\eta,\qquad
+ u_i=F_j^{\widetilde y}(i)+\eta.
+\]
+Use $M_j=\max l_i$ over generated terminals, initially $-\infty$, and the same queue rule, with the nonterminal bounds still computed on the original data. Retain all generated candidates with $u_i\ge M_j$ at termination.
+
+Indeed, $0<\alpha<1$ and every cut projection is a contraction. Since $\norm y\le\sum_t|y_t|$ and $\alpha\le1$, we obtain
+\[
+ |F_j^{\widetilde y}(i)-F_j^y(i)|
+ \le2\alpha\norm y+\alpha^2\le\eta.
+ \tag{82}\label{tinybound}
+\]
+At every time $M_j\le F_j^*$. If an original maximizing cut has not reached a terminal, a queued interval containing it has bound at least $F_j^*$. Every original maximizer therefore reaches a terminal and is retained. At termination,
+\[
+ M_j\le F_j^*\le M_j+2\eta,
+\]
+since the terminal interval of values for any maximizing cut has width $2\eta$.
+Thus $M_j+\eta$ is an additive $\eta$-approximation to the original maximum score.
+The screening procedure uses this near-optimal score information and original-data nonterminal bounds. Its terminal decisions require only the perturbed scores and their error allowances. The exact original optimum and its maximizing cuts can subsequently be calculated from the retained candidates.
+When $\widehat\sigma=0$ or the estimate is unavailable, use all positions as candidates, or direct enumeration for the exact version.
+
+The operation counts here use exact real arithmetic.
+The adjugates and determinants in Lemma~\ref{lem:rational} involve polynomial coefficients whose magnitudes depend on the design indices, and sign tests can involve cancellation.
+In \eqref{tinydelta} the tolerance is proportional to $\widehat\sigma^2n^{-36}$ and the change of the first observation can be smaller still.
+At fixed floating-point precision the perturbed first observation can round to its original value, and the exact signs needed for screening need not be preserved.
+No numerical stability or precision bound is asserted for these procedures.
+
+For each finite bound actually expanded in the exact version one has $U_j(J)\ge F_j^*$. In the precomputation version one has
+\[
+ U_j(J)\ge F_j^*-2\eta.
+ \tag{83}\label{expanded}
+\]
+Before the first original maximizer reaches a terminal, the largest queue bound is at least $F_j^*$. Afterwards \eqref{tinybound} gives $M_j\ge F_j^*-2\eta$. These observations prove both assertions. All comparisons excluding candidates are strict.
+
+\subsection{Small shifts supported near the candidate interval}
+
+\begin{lemma}[Local Gaussian shifts]\label{lem:shifts}
+For each eligible interval $J$ and its prescribed interpolation positions, there is a collection of $2^{d+1}$ deterministic vectors $\Delta_{\varepsilon,\zeta}$, indexed by $\varepsilon\in\{-1,1\}^d$ and $\zeta\in\{-1,1\}$, of norms at most $C_g\sigma/L$. The vectors are supported on $I_-\cup I_+$. They depend on the true noise scale for the analysis and do not depend on the observations. Put $J^+=(u-H_h,v+H_h]$. On the scale event \eqref{scale}, if a finite bound satisfies
+\[
+ U_j(J)>F_j^*-4\sigma^2/j,
+ \tag{84}\label{nearupper}
+\]
+then for some vector in the collection every maximizing cut for $y+\Delta_{\varepsilon,\zeta}$ lies in $J^+$.
+\end{lemma}
+
+\begin{proof}
+For fixed signs choose $T_h'=C'_0\sigma L\sqrt h$ with the constant sufficiently large that $T_h'>2T_h$ on \eqref{scale}, using \eqref{Th}. On the polynomial evaluation space on $I_-$ consider the functional
+\[
+ Q\longmapsto T_h'\sum_m\varepsilon_m Q(x_m).
+\]
+All $x_m$ lie within distance $h\le H_h$ of $I_-$. By \eqref{norm} the functional norm is at most $C_gT_h'/\sqrt{H_h}$. Expanding the functional in an orthonormal basis of this finite-dimensional space gives a representing vector of the same norm. Use the negative functional on $I_+$ and add the two representing vectors to give $\delta_\varepsilon$. Thus
+\[
+ \begin{aligned}
+ \ip{\delta_\varepsilon}{Q}_{I_-}
+     &=T_h'\sum_m\varepsilon_m Q(x_m),\\
+ \ip{\delta_\varepsilon}{Q}_{I_+}
+     &=-T_h'\sum_m\varepsilon_m Q(x_m),&
+ \norm{\delta_\varepsilon}&\le C_g\sigma/L.
+ \end{aligned}
+ \tag{85}\label{momshift}
+\]
+Subscripts on inner products restrict the sum to the indicated coordinates. Likewise construct $v_J$ using the functional $\sigma Q(x_1)$ and its negative. Its norm is at most $C_g\sigma/\sqrt{H_h}$. Let
+$\Delta_{\varepsilon,\zeta}=\delta_\varepsilon+\zeta v_J$.
+
+Each of these vectors has zero moments through degree $g$ on its entire support. For a cut outside $J^+$ all the changed observations lie on the same side of the cut, so its two projection scores are unchanged. For a cut in $J$ the change of the fixed-fit score under $\delta_\varepsilon$ is
+$2T_h'\sum_m\varepsilon_m(P(x_m)-R(x_m))$.
+
+Choose $i,P,R,\varepsilon$ attaining \eqref{uppersearch}. We may choose the maximizing signs to agree with the differences at the interpolation points, since the maximum over all signs is being taken. Let $S=S(P-R)$. By \eqref{errorsearch} and \eqref{Th},
+\[
+ \begin{aligned}
+ \Phi_y(i;P,R)&\ge U_j(J)-4T_h S,\\
+ F_j^{y+\delta_\varepsilon}(i)
+ &\ge U_j(J)+(2T_h'-4T_h)S\ge U_j(J).
+ \end{aligned}
+\]
+Write $\Pi_{i,j}$ for the direct sum of the two cut projections on the prefix. Averaging over the additional two shifts gives the exact identity
+\[
+ \frac12\sum_{\zeta=\pm1} F_j^{y+\delta_\varepsilon+\zeta v_J}(i)
+ =F_j^{y+\delta_\varepsilon}(i)+\norm{\Pi_{i,j}v_J}^2.
+\]
+The sums of $v_J$ on the two sides are $\sigma$ and $-\sigma$. Projection onto constants therefore gives
+\[
+ \norm{\Pi_{i,j}v_J}^2
+ \ge \frac{\sigma^2}{i}+\frac{\sigma^2}{j-i}
+ \ge4\sigma^2/j.
+\]
+For at least one sign the modified score is at least $U_j(J)+4\sigma^2/j$. This argument includes the case $P=R$. Under \eqref{nearupper} the score strictly exceeds the old optimum. All outside scores are unchanged, proving the assertion.
+\end{proof}
+
+The vectors in this lemma are used only to bound the search size. In particular, selection of the fitted polynomials and the interpolation signs after observation is covered by a union over a fixed finite collection.
+
+\begin{lemma}[Comparison of Gaussian probabilities]\label{lem:density}
+For $y=\mu+\sigma\xi$ with independent standard Gaussian coordinates and a deterministic vector $\Delta$ with $\norm\Delta/\sigma\le C_g/\sqrt L$, every measurable event $\mathcal A$ satisfies
+\[
+ \Prob(y+\Delta\in\mathcal A)
+ \le C'_g\Prob(y\in\mathcal A)+O_g(n^{-15}).
+ \tag{86}\label{shiftprob}
+\]
+\end{lemma}
+
+\begin{proof}
+For nonzero $\Delta$ put $a=\norm\Delta/\sigma$ and $Z=\ip{\Delta}{\xi}/\norm\Delta$. Integrating the shifted density yields
+\[
+ \Prob(y+\Delta\in\mathcal A)
+ =\E[\one_{\{y\in\mathcal A\}}e^{aZ-a^2/2}].
+\]
+On $Z\le B\sqrt L$ the ratio is bounded by $e^{C_gB}$. On the complement the expectation of the ratio alone is the upper tail of $N(a,1)$ at $B\sqrt L$. A sufficiently large fixed $B$ gives the indicated error by the Gaussian exponential bound. The zero shift is immediate.
+\end{proof}
+
+\subsection{Expected search size}
+
+Fix any measurable choice $I_j(y)$ of one maximizing cut, for example the smallest.
+Choose $c_\eta$ in \eqref{tinydelta} in advance using the deterministic upper factor in \eqref{scale}, so that on the scale success event $2\eta<4\sigma^2/j$ for every prefix.
+Lemma~\ref{lem:shifts} and \eqref{expanded} give, for each structurally eligible dyadic $J$,
+\[
+ \{J\text{ expanded with finite bound}\}\cap\{\eqref{scale}\}
+ \ \subseteq\
+ \bigcup_{\varepsilon,\zeta}
+ \{I_j(y+\Delta_{\varepsilon,\zeta})\in J^+\}.
+ \tag{87}\label{inclusion}
+\]
+The notation $\{\eqref{scale}\}$ denotes the scale success event. The vectors on the right are defined for every $J$ with the required auxiliary intervals, whether or not its data test passes. No conditioning on that test is used.
+
+All aligned $J$ of fixed length $h$ are disjoint. Their enlargements $J^+$ cover any one position at most $2\lceil H_h/h\rceil+3=O_g(L^4)$ times. Apply Lemma~\ref{lem:density} to each term of \eqref{inclusion} before summing. The result, for each $j,h$, is
+\[
+ \begin{aligned}
+ &\E\bigl[\#\{J\text{ expanded, bound finite, }|J|=h\}
+              \one_{\{\eqref{scale}\}}\bigr]\\
+ &\qquad\le C_g\sum_J\Prob(I_j(y)\in J^+)+O_g(n^{-14})
+ \le C'_gL^4.
+ \end{aligned}
+ \tag{88}\label{overlap}
+\]
+The optimizer may have any distribution on the prefix.
+
+Among intervals of a given length, at most $O_g(L^4)$ fail the auxiliary-interval requirement by proximity to an end of the prefix. At most $K$ aligned intervals have a true change strictly inside. Every other sufficiently long interval passes \eqref{searchtest} on \eqref{coarse} and \eqref{scale}. Thus the count of infinite-bound expansions on these events is $O_g(K+L^4)$ per length. There are $O(L)$ lengths, and the generated terminals are initial intervals or children of expanded intervals.
+
+Precompute the fits and \eqref{searchtest} data for all aligned dyadic intervals. At any one length the sum of their lengths is at most $n$, so this takes $O_g(nL)$ time. There are fewer than $2n$ such intervals in total, hence linear storage. Each nonterminal generation or expansion costs $O_g(\log(2n))$ by Lemma~\ref{lem:rational} and ordinary binary heap operations. The heap is discarded after the prefix. The worst-case sum of the sizes of all prefix search trees is $O(n^2)$, and the time is $\Ot_g(n^2)$. This covers the exceptional events in \eqref{coarse} and \eqref{scale} and the regime $K>c_g n$ as in Section~\ref{sec:reference}. Together with \eqref{overlap}, it gives expected total time $\Ot_g((K+1)n)$ for either search version.
+
+\subsection{A linear-word candidate representation}
+
+The terminal list for one prefix can be discarded after recording the candidates. We show how to retain a linear-word description for all prefixes simultaneously in the precomputation version.
+
+Every retained candidate satisfies
+\[
+ F_j^y(i)\ge F_j^*-4\eta
+ \tag{89}\label{smallgap}
+\]
+by \eqref{tinybound} and $M_j\ge F_j^*-2\eta$.
+
+\begin{lemma}[Separation of cut spaces]\label{lem:separate}
+Two different cut projections on a prefix of length $j$ either coincide or satisfy
+\[
+ \norm{\Pi_{i,j}-\Pi_{i',j}}_{\op}\ge c_g/\sqrt j.
+ \tag{90}\label{projsep}
+\]
+\end{lemma}
+
+\begin{proof}
+Take $i<i'$. If $i'\ge d+1$, the vector $x_t=\one_{\{t\le i\}}$ is in the cut space at $i$. In the first piece of the cut at $i'$ choose $d+1$ consecutive points straddling the step. The $d$th difference of the step there is a nonzero integer. In fact the alternating partial sum of binomial coefficients through an index $a<d$ equals $(-1)^a\binom{d-1}{a}$ up to an overall sign. The corresponding difference of a degree-$g$ polynomial vanishes. The difference vector has norm $\sqrt{v_d}$, so the distance from $x$ to the other cut space is at least $1/\sqrt{v_d}$. Divide by $\norm x\le\sqrt j$. If $j-i\ge d+1$, reverse the argument. If neither length condition holds, all four pieces of the two cuts have length at most $d$ and both projections are identity.
+\end{proof}
+
+A real symmetric difference of distinct projections therefore has an eigenvalue of absolute value at least $c_g/\sqrt j$. Rotate Gaussian coordinates to an eigenbasis and fix all but this coordinate. The score difference is a quadratic in one standard normal $Z$ with leading coefficient of absolute value at least $c_g\sigma^2/\sqrt j$. For any $a\ne0$,
+\[
+ \Prob(|aZ^2+bZ+c|\le t)\le C\sqrt{t/|a|}.
+ \tag{91}\label{smallball}
+\]
+Complete the square. The inverse image under squaring of an interval of length $2t/|a|$ in the nonnegative half-line has total length at most $2\sqrt{2t/|a|}$, and the normal density is bounded. This also proves uniformity in $b,c$.
+
+On \eqref{scale} replace the random $\eta$ by its deterministic upper bound $C_g\sigma^2n^{-36}$ in the small-gap event. For a pair of distinct projections the resulting probability in \eqref{smallball} is $O_g(n^{-17})$. There are $O(n^3)$ pairs over the prefixes. Hence except on a set of probability $O_g(n^{-14})$ in the scale success event, every retained list consists of candidates with the same cut projection. The dimension argument of Lemma~\ref{lem:nonatom} then bounds its length by $d$.
+
+For any input with more than $d$ retained candidates on a prefix, store a flag allowing all cuts for that prefix. Otherwise store the list. This uses $O_g(n)$ words and is always safe. Under the model the extra expected number of allowed edges is absorbed by the search bound, using the same treatment of scale failure and large $K$ as above. Include all edges $(0,i]$ to cover the first pieces. The search and the representation prove the first two claims of Theorem~\ref{thm:gauss}.
+
+\begin{proof}[Completion of Theorem~\ref{thm:gauss}]
+For the bound $K_0=2$, use the observed reference partition of Section~\ref{sec:reference}, falling back to the complete graph if a required scale estimate is unavailable or zero, or if $\widehat K>2$.
+Otherwise $t=3$ in Theorem~\ref{thm:exchange} certifies $\Gamma(I)\le6M^2$ for all $k\ge3$. Use the forward construction of Section~\ref{sec:local} for those counts. It has a reach-array representation. For $k=2$ add the precomputed candidate lists just proved, and for $k=1$ include all prefix edges.
+On the joint good events the observed gain bound is at most $C_g\sigma^2L$. The probability estimates in the graph construction then apply using this deterministic upper bound in the raw-noise conditions. On the exceptional events use the worst-case bounds. The resulting precomputation preserves every tied optimum for all counts on every prefix, and hence for all penalties. Its expected size and time are $\Ot_g(n)$ when $K\le2$.
+A complete graph in a fallback case can be represented by a single flag.
+\end{proof}
+
+\section{The two-piece distinction on arbitrary windows}\label{sec:two}
+
+A fixed-count two-piece optimum need only beat the other cuts of its window. A penalized optimum with two pieces must also beat both a merge and further subdivision. This additional comparison changes the support exponent.
+
+\subsection{Constructive upper bounds for penalty-selected pieces}
+
+In the homogeneous case use the global residualization of Section~\ref{sec:stationary}. Suppose $A,B$ are the two pieces, with $B=(i,j]$ and $j-i\ge b$. Let $E=E_z(A)+E_z(B)$. Merging the pieces gives $\lambda\le E$, since a one-piece projection has nonnegative energy. Isolating an interior block $J$ in the first $b$ points of $B$, with zero fits on both sides in residual coordinates, gives $E+\lambda\ge U_{i,b}$. Thus
+\[
+ E\ge U_{i,b}/2.
+ \tag{92}\label{halfgain}
+\]
+The left and right length grids of Proposition~\ref{prop:pair} give a necessary test with their two energy maxima and a rounding allowance $C_gM^2/L^2$. In noise units, on $\cB$ a pair of grid lengths must give squared projected norm at least $\log b-C_g\log L$. The residualized projection is a contraction of rank at most $2d$. Equation \eqref{ranktail} with $\gamma=1$ gives probability $\Ot_g(b^{-1/2})$.
+
+At each $i$ test dyadic $b$ up to $n-i$ and stop at the first failure. This time the preceding length can be any positive length ending at $i$. The sum of expected reaches is at most
+\[
+ \Ot_g\left(n\sum_{b\le n,\ b\ {\rm dyadic}}\sqrt b\right)
+ =\Ot_g(n^{3/2}).
+\]
+A test costs $\Ot_g(b)$ by scanning the right blocks and using precomputed or queried grid maxima. Reversal covers the other piece. This constructs one graph for all penalties.
+
+For changing signals the first $b$ observations of $B$ need not be homogeneous. Denote this interval by $B_0=(i,i+b]$ and its fit by $P_0$. For $b\ge C_gL^{24}$ use the observable score
+\[
+ U_b^{\rm obs}(i)=
+ \max_{J\ {\rm internal\ to}\ B_0}
+ \frac{(\sum_J(y-P_0))^2}{|J|}
+ \tag{93}\label{Uobs}
+\]
+over the aligned blocks of length $L^6$. For smaller $b$ take zero. If $P_B$ is the least-squares fit on the candidate optimal piece $B$, Lemma~\ref{lem:predict} and \eqref{absorb} with $q=0$ give
+\[
+ \norm{(P_B-P_0)_{B_0}}\le\sqrt\lambda,\qquad
+ \frac{|\sum_J(y-P_B)|}{\sqrt{|J|}}\le\sqrt{2\lambda}.
+\]
+Using \eqref{restrict},
+\[
+ U_b^{\rm obs}(i)
+ \le(\sqrt2+C_g\sqrt{L^6/b})^2\lambda
+ \le(2+C_g/L^2)\lambda.
+ \tag{94}\label{penlower}
+\]
+The shifted-block assertion following \eqref{resid} gives on $\cB$, in noise units,
+\[
+ U_b^{\rm obs}(i)\ge2\log b-C_g\log L
+ \tag{95}\label{obslarge}
+\]
+even for arbitrary deterministic signal on $B_0$.
+
+Run the long tests of Section~\ref{sec:local} at $i$ with the given penalty upper bound as $G$, or the unrestricted tests for $g=0$. If the first failed available radius $r_0(i)$ is at most $b$, a two-piece optimum with $|B|\ge b$ must have a short preceding piece $A$. Merging using $P_B$ gives $\lambda\le\cL(A;B)$. Lemma~\ref{lem:endpoint} and \eqref{penlower} imply the observable test
+\[
+ U_b^{\rm obs}(i)\le (2+C_g/L^2)
+ \left(A_{i,r_0(i)}^{\max}+C_gM_{i,r_0(i)}^2/L^2\right).
+ \tag{96}\label{penfilter}
+\]
+When no such failure has occurred, pass this test automatically.
+
+For fixed $i,b$, choose the largest available dyadic $r\le\min(b,d_i/2)$, treating very small scales trivially. If the first failure is later than $r$, use \eqref{longprob}. Otherwise the first failure is among the fixed homogeneous radii up to $r$. On $\cB$, \eqref{obslarge} and \eqref{penfilter} require a left grid projection with squared norm at least $\log b-C_g\log L$ in noise units. The term $C_g/L^2$ multiplying $\log b$ contributes only $O_g(1)$ to the loss. Apply \eqref{ranktail} over all those fixed radii and lengths. No conditioning on the first failure is involved. Thus the passing probability is at most
+\[
+ \Ot_{g,A}\left(b^{-1/2}+\frac1{1+d_i}\right).
+ \tag{97}\label{penprob}
+\]
+The term $1/b$ from a long test at a scale comparable to $b$ has been absorbed into $b^{-1/2}$.
+
+Compute the first failures and endpoint quantities as in Section~\ref{sec:middle}. Evaluate \eqref{Uobs} in $O_g(b)$ operations per tested length by a direct scan. Doubling through the first failure of \eqref{penfilter} and applying \eqref{reachsum} and \eqref{penprob} gives expected graph size and time
+\[
+ \Ot_{g,A}(n^{3/2}+(K+1)n).
+ \tag{98}\label{pencomplexity}
+\]
+Again reversal covers the other piece.
+Both the homogeneous and changing-signal constructions use $O_g(n)$ working words. The forward and reversed reach arrays, moment tables and first-failure records take linear space, and the scans, local feasibility tests and range maximum trees use reusable linear workspace.
+The two reach arrays also give a linear-word representation of the resulting graph. Explicitly enumerated edges are charged separately.
+This proves the upper bounds for penalty-selected two-piece solutions.
+
+\subsection{A noise score bound for all counts}
+
+For the lower bounds use the homogeneous Gaussian model, subtract the true polynomial and divide the response by $\sigma$. These operations are only for analysis. The noise then has unit variance, and the penalty in \eqref{Xevent} is in these normalized units. In the original unit-weight problem the corresponding penalty is $\sigma^2\lambda_n$. We need a bound in which the coefficient of $\log n$ depends accurately on the fitted count.
+
+\begin{lemma}[Paired intervals]\label{lem:paired}
+On a specified window of length at most $n$, let $\epsilon$ be independent standard Gaussian noise, with permission to set a specified coordinate to zero. With probability $1-o(1)$, simultaneously for every feasible $q$ and every partition $\cP$ into $q$ pieces,
+\[
+ \sum_{I\in\cP}E_\epsilon(I)
+ \le(q-1)\log n+C_g q\log L.
+ \tag{99}\label{pairscore}
+\]
+The same assertion holds simultaneously for $O(L^2+1)$ specified windows with both outer endpoints fixed in advance, including specified suffixes of a fixed window, by increasing $C_g$. Separately, for a specified endpoint, the maximum projection norm over intervals having that endpoint is $O_g(\sqrt{\log L})$ with probability $1-o(1)$, also for polynomially many in $L$ specified endpoints.
+\end{lemma}
+
+\begin{proof}
+Write $\epsilon=D_0\xi$, where $D_0$ is the identity or the diagonal map zeroing the specified coordinate.
+For each interval $I$, the product $\Pi_I D_0$ is a contraction of rank at most $d$, since both factors are contractions and its range is contained in the range of $\Pi_I$.
+Thus Lemma~\ref{lem:rank} gives the coarse bound \eqref{coarse} for $\epsilon$ directly, without any commutation assumption.
+Use the length grid of Section~\ref{sec:extremes}. The deterministic rounding loss is $O_g(1)$ per piece by \eqref{round} and \eqref{MW}. Pair pieces $1,2$, then $3,4$, and so forth, leaving a last singleton group if $q$ is odd. Choose the outer boundaries of the groups. There are at most $n^{\lfloor(q-1)/2\rfloor}$ choices. For each pair hold its outer endpoints fixed and round the two lengths inward from those endpoints. The resulting intervals are disjoint even if there is a gap in the middle. A remaining unpaired piece is specified by its two outer boundaries. This produces at most
+\[
+ n^{\lfloor(q-1)/2\rfloor}L^{C_0q}
+\]
+families of disjoint intervals, for an absolute $C_0$ after accounting for the grid constants. Each sum is the squared norm of a contraction of rank at most $qd$, also when a coordinate was zeroed.
+
+Use \eqref{rankmgf} with $\theta=1-1/L$. At threshold $(q-1)\log n+C_g q\log L-O_g(q)$, the logarithm of the union bound is at most
+\[
+ \left(\lfloor(q-1)/2\rfloor-\frac{q-1}{2}\right)\log n
+ +(C_0+d/2)q\log L-\frac{\theta C_g}2 q\log L+O_g(q).
+\]
+We used $(q-1)\log n/(2L)=O(q)$. The first term is nonpositive. Choosing $C_g$ large makes the bound at most $-6q\log L$ for large $n$, or any prescribed multiple of $-q\log L$. Sum over $q$ and the $O(L^2+1)$ specified windows, adding the failure probability of the coarse event. The count of outer group boundaries uses both fixed endpoints of each window.
+
+For an endpoint held fixed there are only $O(L^5)$ rounded lengths. Apply \eqref{rankmgf} at threshold $C_g\log L$, and then \eqref{round}. The union over polynomially many in $L$ endpoints is absorbed by increasing the constant.
+\end{proof}
+
+\subsection{A lower bound for fixed count two}
+
+On each window of length between $n/3$ and $2n/3$ write the first coordinate as $X$ and the rest as independent noise. Let $\epsilon$ denote the response with the first coordinate zeroed. By Lemma~\ref{lem:paired}, with probability at least $1/2$ for large $n$, the norms of its prefix and suffix projections are at most $C_g w_0$, where $w_0=\sqrt{\log L}$. This event is independent of $X$.
+
+The endpoint leverage satisfies
+\[
+ \norm{\Pi_{(0,p]}e_1}\le\rho_g<1\quad(p\ge d+1),
+ \qquad
+ \norm{\Pi_{(0,p]}e_1}\le C_g/\sqrt p\quad(p\ge d).
+ \tag{100}\label{lev}
+\]
+Here local indexing starts at one. The second bound is dual to \eqref{norm}. At $d+1$ the first coordinate vector is not a degree-$g$ evaluation vector. Its leverage cannot increase as points are added, since the supremum of $|P(1)|/\norm{P_{(0,p]}}$ cannot increase.
+
+Require $D_gw_0\le X\le(D_g+1)w_0$ for a sufficiently large fixed $D_g$. A cut isolating the first point has score at least $X^2$. Every cut after more than $d$ points has score at most
+\[
+ (\rho_g X+C_gw_0)^2+C_g^2w_0^2<X^2.
+\]
+Thus all optimal cuts are within the first $d$ points. By integrating the Gaussian density over the specified interval, this event has probability at least $L^{-C_g}$. There are $\Theta(n^2)$ windows of the chosen lengths. A fixed resulting long right edge determines the right outer endpoint and permits at most $d$ choices of the left outer endpoint. Counting one edge per successful window and taking expectations proves
+\[
+ \E|\cS_{2,\rm fix}|\ge c_g n^2/L^{C_g}.
+ \tag{101}\label{fixedlower}
+\]
+The upper bound $n(n+1)/2$ is immediate.
+
+\subsection{A lower bound for one common penalty}
+
+Take the same windows and the same decomposition into $X$ and $\epsilon$. Fix the constants in Lemma~\ref{lem:paired} so that, with probability at least $1/2$, its bounds hold on the full zeroed window and on all suffixes obtained by removing up to $\lfloor L^2\rfloor$ initial points. Include also the fixed-endpoint projection bounds for the full window. Call this event $\mathcal A$ and increase a constant $C_g$ to cover the resulting estimates below. It depends only on $\epsilon$.
+
+Choose
+\[
+ \lambda_n=\log n+A_g\log L,\qquad
+ \log n+B_g\log L\le X^2\le\log n+B_g\log L+1.
+ \tag{102}\label{Xevent}
+\]
+We choose $A_g$ and then $B_g$ after fixing the noise bounds. For any fixed $B_g$, $|X|/\sqrt{\log L}$ tends to infinity under \eqref{Xevent}. The leverage argument above shows that all best two-piece cuts are within $d$ points of the start. Their score is at least $X^2$. The one-piece score is $O_g(\log L)$ by \eqref{lev} and the fixed-end bound, so for large enough $B_g-A_g$ the two-piece objective is strictly better.
+
+Consider any competitor with $q\ge3$ pieces and first length $p\le L^2$. Its first-piece score is at most $X^2+C_g\log L$. For $p\le d$ this follows from exact interpolation and the zeroed projection bound. For $p>d$ use $(\rho_g|X|+C_gw_0)^2\le X^2+C'_g\log L$ by completing the square with $\rho_g<1$. Apply \eqref{pairscore} on the remaining suffix to bound its total score by
+\[
+ X^2+(q-2)\log n+C_g q\log L.
+ \tag{103}\label{smallp}
+\]
+For $p>L^2$, the contribution of $X$ to the norm on the first interval is at most $C_g|X|/\sqrt p=O_g(1/\sqrt L)$ for sufficiently large $n$ with the fixed $B_g$. Its cross term with the fixed-start noise projection is bounded. Equation \eqref{pairscore} for the full zeroed window now bounds the total by
+\[
+ (q-1)\log n+C_g q\log L.
+ \tag{104}\label{largep}
+\]
+The constants in \eqref{smallp}--\eqref{largep} can be fixed independently of $A_g,B_g$ by taking $n$ sufficiently large after their choice, since $X^2\le2\log n$ eventually.
+
+Take $A_g>3C_g$ with a fixed positive margin and then $B_g-A_g$ large enough for the one-piece comparison. Both \eqref{smallp} and \eqref{largep} are strictly below $X^2+(q-2)\lambda_n$ for every $q\ge3$. Maximizing score minus penalty proves that an optimal partition has exactly two pieces, with its cut within the first $d$ points.
+
+The Gaussian density, integrated over the interval for $X^2$ of width one in \eqref{Xevent}, gives probability at least $c_g n^{-1/2}L^{-C_g}$. The event $\mathcal A$ is independent of it. The same multiplicity bound of $d$ for a long right edge gives
+\[
+ \E|\cS_{2,\rm pen}|\ge c_g n^{3/2}/L^{C_g}.
+ \tag{105}\label{penlowercount}
+\]
+Together with \eqref{halfgain}, \eqref{fixedlower} and the homogeneous construction for $k\ge3$, this proves \eqref{separation}. Requesting one-piece optima on every window would immediately require every interval.
+
+\section{Quadratic support with a changing signal}\label{sec:quadratic}
+
+We now construct the signals in the last assertion of Theorem~\ref{thm:limits}. The starting and ending observations of a window will control two cut locations independently. All constants in the construction may depend on $g\ge1$.
+
+\subsection{The cost of one bend}
+
+Let $f_{c,g}(u)$ be the minimum continuous squared $L^2$ error for approximating $(-x)_+$ by degree-$g$ polynomials on $[-c,u]$. Since $g\ge1$, subtracting the polynomial $-x$ gives the same cost for $x_+$. In the basis $(x/c)^r$, $0\le r\le g$, put
+\[
+ V_r(c,u)=\frac{u^{r+2}}{(r+2)c^r},\qquad
+ G_{rs}(z)=\int_{-1}^z t^{r+s}\,dt.
+\]
+The Gram matrix is $cG(u/c)$, and the response moments are $V_r(c,u)$. Projection gives
+\[
+ f_{c,g}(u)=\frac{u^3}{3}
+       -\frac1c V(c,u)^\top G(u/c)^{-1}V(c,u).
+ \tag{106}\label{bend}
+\]
+Since $G(0)$ is positive definite, the inverse is analytic in a neighborhood of zero. For $0\le u\le1$, expansion in $1/c$ gives
+\[
+ f_{c,g}(u)=\frac{u^3}{3}-\frac{\beta_g u^4}{c}+O_g(c^{-2}),
+ \qquad \beta_g=\tfrac14(G(0)^{-1})_{00}>0.
+ \tag{107}\label{bendexp}
+\]
+The expansion holds with two $u$ derivatives. More explicitly, the remainder is $c^{-2}$ times a function of $(u,1/c)$ having bounded derivatives of all the orders here on a fixed compact neighborhood. Thus on $[1/3,2/3]$,
+\[
+ \partial_c\partial_u f_{c,g}(u)
+      =4\beta_g u^3/c^2+O_g(c^{-3})>0
+ \tag{108}\label{mixed}
+\]
+for sufficiently large $c$.
+
+\subsection{Two flat portions}
+
+Choose large fixed integers $C$ and then $T$, with $T$ even and $T\ge4C$. Define on $[-2C,T+2+2C]$
+\[
+ \mu_0(x)=
+ \begin{cases}
+ -x,&x<0,\\
+ 0,&0\le x\le1,\\
+ x-1,&1<x<T+1,\\
+ T,&T+1\le x\le T+2,\\
+ T-(x-T-2),&x>T+2.
+ \end{cases}
+ \tag{109}\label{twobends}
+\]
+The windows range over $[-a,T+2+b]$ for $a,b\in[C,2C]$. For cuts $t$ and $T+2-s$ in the two flat portions the continuous three-piece cost is
+\[
+ F_{a,b,T}(t,s)=f_{a,g}(t)+f_{b,g}(s)+H_T(1-t,1-s),
+ \qquad 0\le t,s\le1.
+ \tag{110}\label{twoenergy}
+\]
+Here $H_T(u,v)$ is the central regression cost with flat portions of lengths $u,v$ adjoining the long straight part. Subtract the central line $x-1$. The remaining response is linear on each end portion, varies from zero to a value of magnitude at most one, and vanishes throughout the straight part. Its squared integral is $(u^3+v^3)/3$. In the coordinate $(x-1)/T$, the Gram matrix divided by $T$ is the integral Gram matrix on $[-u/T,1+v/T]$, uniformly invertible for large $T$. The response moments and their derivatives through order two in $u,v$ are bounded, by integrating the two polynomial end portions. The inverse Gram matrix and its first two derivatives have norm $O_g(T^{-1})$. Consequently
+\[
+ H_T(u,v)=\frac{u^3+v^3}{3}+O_g(T^{-1})
+ \tag{111}\label{centralcost}
+\]
+in the norm controlling all derivatives through order two on $[0,1]^2$.
+
+By \eqref{bendexp} and \eqref{centralcost}, the function in \eqref{twoenergy} is within $O_g(C^{-1}+T^{-1})$ in this norm of
+\[
+ \frac{t^3+(1-t)^3+s^3+(1-s)^3}{3}.
+\]
+The displayed function has Hessian $2I_2$ and its minimum is at $(1/2,1/2)$. With $C,T$ chosen sufficiently large the Hessian of \eqref{twoenergy} has eigenvalues between $1$ and $3$ throughout the square. The gradient signs on the boundary of $[1/3,2/3]^2$ imply an interior minimum in that smaller square. It is unique. Denote it by $(t(a,b),s(a,b))$.
+
+We check that other placements of cuts cannot improve this solution. At $t=s=1/2$, using the three straight lines without improving their fits gives cost at most $1/6$. Use the fixed midpoint $1+T/2$ to divide the domain into two halves. If there is no cut in the interior of the left half, one regression interval contains the two line segments on $[-C,0]$ and $[1,1+C]$. Their joint minimum error tends to infinity as $C$ increases. To verify this, rescale space by $C$ and response by $C$, giving the error factor $C^3$. The rescaled minimum converges by the Gram formula on the two intervals to the squared distance of the two distinct limiting linear functions from the common polynomial space. That distance is positive, since equality on a nonempty open interval determines the entire polynomial. The corresponding argument applies to the right half, after reflection and subtraction of a constant. Choose $C$ so that either lower bound exceeds $2$. Thus a partition with two cuts and cost at most $1/6$ has one cut strictly within each half.
+
+If the left cut is to the right of the first flat portion, its left piece contains $[-C,1]$. If it is to the left of that portion, its middle piece contains $[0,1+T/2]$. The respective lower bounds on cost are $f_{C,g}(1)$ and $f_{T/2,g}(1)$ by reflection or subtraction of a linear function. Both are strictly greater than $1/6$ by \eqref{bendexp}. The same reasoning applies to the right cut. All these exclusions have fixed positive margins, uniform for the chosen outer endpoints.
+
+Differentiate the two gradient equations for the interior minimum in \eqref{twoenergy}. The Hessian is invertible, so the implicit function theorem gives
+\[
+ \frac{\partial(t,s)}{\partial(a,b)}
+ =-(\nabla^2_{t,s}F_{a,b,T})^{-1}
+ \begin{pmatrix}
+ \partial_a\partial_t f_{a,g}(t)&0\\
+ 0&\partial_b\partial_s f_{b,g}(s)
+ \end{pmatrix}.
+ \tag{112}\label{jacobi}
+\]
+By \eqref{mixed} the determinant is positive. In a fixed small rectangle inside $(C,2C)^2$ the map is bi-Lipschitz. Indeed at an interior point its derivative has positive smallest singular value. Choose the rectangle so that the derivative differs from that fixed matrix by less than half this value in operator norm. Integrate the derivative on each line segment of the rectangle for the lower and upper distance bounds.
+
+\subsection{Sampling and noise}
+
+Take observations at the midpoints of lattice cells of width $1/N$ in the domain of \eqref{twobends}, with signal $N^3\mu_0(x)$ and independent standard Gaussian noise. Initially take $n=(T+2+4C)N=\Theta_g(N)$. Window endpoints and cut positions are cell boundaries. Restrict the outer parameters $a,b$ to the lattice in the bi-Lipschitz rectangle.
+
+Normalize discrete cost by $N^7$. For cuts inside the two flat portions, the three regression intervals have continuous lengths bounded below by a positive constant. The normalized discrete Gram matrices, moments and response-square sums for the unscaled signal are midpoint approximations with error $O_g(N^{-2})$. To see the uniformity, split at the fixed bends, which are cell boundaries. On each smooth portion each integrand is a polynomial on a fixed compact set with bounded second derivative. The error per cell is bounded by the derivative bound times $N^{-3}/24$, by Taylor expansion about its midpoint. There are $O_g(N)$ cells. The integral Gram matrices are uniformly positive definite for the indicated intervals by compactness. The identity for the difference of two inverses now gives the same $O_g(N^{-2})$ error for optimal costs. The fixed subinterval lower bounds used to exclude other cut placements are maintained by the same calculation. For a lower bound on the two separated line portions, use the Gram matrix on their union.
+
+For any partition projection $P$ on any of these windows, extended by zero outside its window when making norm estimates, the absolute perturbation of its residual cost is bounded by
+\[
+ 2\norm\mu\norm\xi+\norm\xi^2.
+\]
+Here $\norm\mu=O_g(N^{7/2})$ and $\norm\xi=O_g(\sqrt N)$ with probability tending to one, by \eqref{rankmgf} on the entire domain. The normalized error is uniformly $O_g(N^{-3})$. No union over partitions is needed.
+
+The near-minimizing lattice point obtained by rounding both continuous cut coordinates has continuous excess cost $O_g(N^{-2})$ by the upper Hessian bound. The lower Hessian bound and the uniform approximation imply that every optimal lattice pair is within $O_g(1/N)$ of $(t(a,b),s(a,b))$. The lower Lipschitz bound following \eqref{jacobi} implies that a specified discrete middle edge can arise from at most $O_g(1)$ lattice parameter pairs. The rectangle contains $\Theta_g(N^2)$ pairs. This proves the quadratic lower bound with probability tending to one.
+
+Finally take the common penalty $\lambda_N=N^7/4$. A three-piece candidate has normalized penalized cost at most
+$1/6+3/4+o(1)<1$. Four or more pieces cost at least one in penalties alone. With one or two pieces, at least one open half has no cut, and its previously established cost lower bound exceeds one after discretization and perturbation. Thus the same three-piece solutions are penalized optima. Both the signal amplitude and the common penalty in this construction depend on $N$.
+
+For every sufficiently large input length $n$, take $N=\lfloor n/(T+2+4C)\rfloor$ and extend the last linear piece to the remaining sample points, with independent standard Gaussian noise there. This introduces no new change. All windows used above lie in the original lattice domain, so their comparisons and the common penalty are unchanged. Since $N=\Theta_g(n)$, the quadratic conclusion holds for all sufficiently large $n$. This finishes the proof of Theorem~\ref{thm:limits}.
+
+\subsection{A limitation of reach arrays on prefixes}
+
+The preceding construction used two free outer endpoints. A separate example concerns a particular representation of prefix candidates.
+
+\begin{proposition}\label{prop:reachcounter}
+For $g=1$ there are two-change signals with independent standard Gaussian noise such that any graph containing the optimal prefix two-piece edges and closed under shortening an edge at its right end has
+$\E\sum_i R_i=\Omega(n^2)$, where $R_i$ is its maximum length from $i$. The same conclusion holds for a single common penalty at each input length.
+\end{proposition}
+
+\begin{proof}
+On $[-2,4]$ sample the midpoints at spacing $1/N$ with signal
+$N^3\{(-x)_++(x-1)_+\}$. Let the prefix end be $1+v$ for $2\le v\le3$. For a continuous cut $t\in[0,1]$ the cost before scaling is
+$F_v(t)=f_2(t)+f_v(1-t)$, where evaluation of \eqref{bend} for $g=1$ gives
+\[
+ f_c(u)=\frac{c^3u^3}{3(c+u)^3},\qquad
+ f_c'(u)=\frac{c^4u^2}{(c+u)^4},\qquad
+ f_c''(u)=\frac{2c^4u(c-u)}{(c+u)^5}.
+\]
+For the first identity one may use the two-by-two Gram matrix with entries
+$c+u,(u^2-c^2)/2,(u^3+c^3)/3$ in the basis $1,x$ and moments $u^2/2,u^3/3$. The last identity shows that $F_v$ is uniformly strongly convex on $[0,1]$. Its unique minimum $t(v)$ is interior. Differentiating $f_2'(t)=f_v'(1-t)$ gives $t'(v)>0$, since $\partial_v f_v'(u)=4v^3u^3/(v+u)^5>0$ for $u>0$. On the compact parameter interval the derivative is bounded below by a positive constant.
+
+A cut outside the flat region costs at least $f_2(1)=8/81>1/12$, whereas the cut $1/2$ costs at most $1/12$. The one-piece cost at $v=2$ is $32/15$, obtained by fitting the constant $4/5$ by symmetry. It cannot decrease as the domain grows. With penalty $N^7/4$, the two-piece candidate has normalized total cost at most $1/12+1/2+o(1)$, below the penalties of three or more pieces, and the one-piece fit is excluded.
+
+The uniform midpoint and noise estimates just proved give lattice minimizers within $O(1/N)$ of $t(v)$ on an event of probability tending to one. The derivative lower bound implies $\Omega(N)$ distinct cut positions when $v$ ranges over lattice values. Each corresponding final edge has length $\Omega(N)$. Closure under shortening therefore forces $\sum_iR_i=\Omega(N^2)$ on that event. For arbitrary sufficiently large $n$, take $N=\lfloor n/6\rfloor$ and extend the last linear piece with independent standard Gaussian noise to the remaining points. The prefixes used in the comparison are unchanged and $N=\Theta(n)$, giving the asserted expectation.
+\end{proof}
+
+The candidate lists of Section~\ref{sec:search} are indexed by final endpoint and need not be closed under shortening. Proposition~\ref{prop:reachcounter} is a lower bound on that closure requirement.
+
+\section{Further bounds for the local tests}\label{sec:sharpness}
+
+We give two estimates that clarify the scope of the probability arguments. The first concerns particular cuts in a homogeneous sequence. The second concerns the prediction bound at a cut surrounded by homogeneous observations.
+
+\subsection{Conditional projection tails}
+
+For a Gaussian walk, let $q_m$ be the probability of nonpositive partial sums through time $m$, with $q_0=1$. The maximum among times $0,\ldots,m$ is unique almost surely. Splitting at its location, reversing the increments on the left and changing signs as necessary, gives $\sum_{a=0}^m q_aq_{m-a}=1$. The generating function with constant term one therefore equals $(1-z)^{-1/2}$, so
+\[
+ q_m=4^{-m}\binom{2m}{m}\asymp (m+1)^{-1/2}.
+ \tag{113}\label{zeroprob}
+\]
+The two-sided bounds follow also by taking logarithms of
+$\prod_{j=1}^m(1-1/(2j))$, whose logarithm is $-\tfrac12\log(m+1)+O(1)$.
+
+At a specified cut require that the nearest $m$ right partial sums be nonpositive and the nearest $m$ left partial sums in outward order be nonnegative. Denote this event by $\mathcal R_m$. It has probability $q_m^2$. We will use it on a Gaussian vector that can have some unused coordinates omitted.
+
+\begin{lemma}\label{lem:conditional}
+Let $\epsilon$ have independent standard Gaussian coordinates containing the increments of $\mathcal R_m$, with the option of adjoining a specified zero coordinate outside those increments. For a fixed interval $I$,
+\[
+ \Prob\{\norm{\Pi_I\epsilon_I}^2\ge x\mid\mathcal R_m\}
+ \le C_g(1+x)^{d/2+2}e^{-x/2},\qquad x\ge0.
+ \tag{114}\label{condtail}
+\]
+\end{lemma}
+
+\begin{proof}
+For $m=0$ the conditioning event is certain. Apply Lemma~\ref{lem:rank} to the interval projection composed with the optional coordinate mask, with $\theta=1-(1+x)^{-1}$ for $x>0$, to obtain \eqref{condtail}. The case $x=0$ is immediate.
+Assume henceforth that $m\ge1$.
+For a unit polynomial evaluation vector on $I$ of length $r$, a mean shift by $t$ times that vector produces cumulative drift on either side of absolute value at most
+\[
+ A\min(h/\sqrt r,\sqrt r),\qquad A=1+C_g|t|.
+\]
+This follows from \eqref{norm} and Cauchy--Schwarz, including partial overlaps, with bounded $r<d$ absorbed in the constant. Zeroed coordinates are omitted from the shift. Let $k=\lfloor r/A^2\rfloor$. For $k\ge1$ test the first $k'=\min(k,m)$ times against the relaxed linear upper boundary $Ah/\sqrt r$, changing the sign of the left walk. For $k'\ge1$, applying \eqref{lowerB}--\eqref{stop} for unit weights gives probability at most $C/\sqrt{k'}$ and expected negative endpoint times the survival indicator at most $C$. Indeed the sum of boundary differences divided by $\sqrt h$ is $O(A\sqrt{k'/r})=O(1)$. In particular these estimates hold through time $k$ whenever $m\ge k\ge1$.
+
+The same stopped-sum inequalities for the constant boundary $x_0\ge0$ give
+\[
+ \Prob\{\max_{h\le m}Z_h\le x_0\}\le C(1+x_0)/\sqrt m
+ \tag{115}\label{constantboundary}
+\]
+for independent increments satisfying \eqref{sg}, in particular for the centered Gaussian walk here. When $m>2k\ge2$, apply \eqref{constantboundary} to the independent walk after $k$, using upper boundary $A\sqrt r$ for the cumulative walk. Given the initial value $Z_k$, the remaining required boundary is no larger than $A\sqrt r+Z_k^-$. It follows that the one-sided shifted survival probability is bounded by
+\[
+ \frac C{\sqrt m}\left(1+\frac{1+A\sqrt r}{\sqrt k}\right)
+ \le C'A^2/\sqrt m.
+\]
+For $m\le2k$ use the first $\min(k,m)$ times of the linear-boundary argument. For $k=0$, $A\sqrt r\le A^2$, and \eqref{constantboundary} suffices. Independence of the two sides now gives shifted probability at most $C_g(1+|t|)^4/m$ for $m\ge1$.
+
+For clarity, let $D_0$ be the coordinate mask omitting any zeroed coordinate, let $Z$ be an independent standard Gaussian in the space of $\Pi_I$, and extend its vectors by zero outside $I$. The Gaussian density identity gives
+\begin{align*}
+ &\E\left[e^{\theta\norm{\Pi_I\epsilon_I}^2/2}\mid\mathcal R_m\right]\\
+ &\quad=\E_Z\left[
+ e^{\theta\norm{D_0Z}^2/2}
+ \frac{\Prob_{\sqrt\theta D_0Z}(\mathcal R_m)}
+      {\Prob(\mathcal R_m)}\right]\\
+ &\quad\le C_g\E_Z[e^{\theta\norm Z^2/2}(1+\norm Z)^4]
+ \le C'_g(1-\theta)^{-d/2-2}.
+\end{align*}
+The subscript denotes the deterministic mean shift in the nonzero coordinates. We used the preceding estimate with $t=\sqrt\theta\norm Z$ and \eqref{zeroprob}. The last inequality follows by scaling a Gaussian integral. Take $\theta=1-(1+x)^{-1}$ in Markov's inequality, treating $x=0$ trivially.
+\end{proof}
+
+\subsection{A matching probability scale for specified cuts}
+
+\begin{proposition}\label{prop:pairlower}
+Fix $g$. For sufficiently large $\ell$ and every $b\ge\ell$, put $n=d+\ell+b$, $p=d$ and $i=d+\ell$. In the homogeneous standard Gaussian model on $(0,n]$,
+\[
+ \Prob\{(p,i)\text{ are the unique optimal three-piece cuts}\}
+ \ge \frac{c_g}{\ell b L^{C_g}}.
+ \tag{116}\label{pairlower}
+\]
+On a sequence of length $\ell+b$, the probability that the unique optimal two-piece cut is $\ell$ is at least $c_g/(\ell L^{C_g})$, with $L$ taken for either of these comparable lengths.
+\end{proposition}
+
+\begin{proof}
+Subtract the true polynomial. Reserve the first observation $X$ and initially set that coordinate to zero in the remaining Gaussian vector $\epsilon$. Put
+$B=(d,i]$, $D=(i,n]$, $w_0=\sqrt{\log L}$ and $m=\lfloor\gamma\ell\rfloor$, with a small fixed $\gamma>0$ to be chosen. Impose $\mathcal R_m$ at $i$.
+
+We first describe an event $\mathcal A\subseteq\mathcal R_m$ of probability at least $c_g/\ell$. On it the following estimates hold for $\epsilon$, with a common sufficiently large constant $C_0$ depending only on $g$:
+\begin{enumerate}
+\item Every interval has energy at most $2\log n+C_0\log L$.
+\item Every interval with one endpoint in the cut-index set
+$\{0,\ldots,\min(n,\lfloor L^2\rfloor+d)\}\cup\{i,n\}$ has projection norm at most $C_0w_0$.
+\item Every interval meeting $B$ of length at least $\ell/L$ has projection norm at most $C_0w_0$.
+\end{enumerate}
+Here and in this proof $\ell$ is large enough that $\gamma\ell\ge2$. To obtain the event, use \eqref{condtail} first over all $O(n^2)$ intervals at a sufficiently large constant times $L$. This gives a conditional coarse bound with probability $1-o(1)$. On it the error in \eqref{round} is $O_g(1)$ for the length grid. For the first estimate use all integer left endpoints and the $O(L^5)$ rounded lengths. Equation \eqref{condtail} at $2\log n+C_0\log L-O_g(1)$ has a factor $1/n$ and a remaining power of $L$ that can be made arbitrarily small. For the second estimate use the same grid with the specified fixed endpoints.
+
+For the third estimate consider any dyadic length band $[r,2r)$ meeting the required lengths, so $\ell\le2Lr$. The relevant left endpoints lie in a range of length at most $\ell+2r=O(Lr)$. Round both endpoints inward on a grid of step $\max(1,\lfloor r/L^4\rfloor)$, using exact endpoints at step one. This gives $O(L^{10})$ possible pairs per band and loss $O_g(1)$ by \eqref{round}. The conditional bound \eqref{condtail} at $C_0^2\log L-O_g(1)$ permits the union over these grids and the second estimate. Thus the conditional probability of all three estimates is at least $1/2$ for large $n$, uniformly in $m$, by choosing $C_0$ large. Equation \eqref{zeroprob} proves the asserted probability of $\mathcal A$.
+
+On coordinates $2,\ldots,n$ introduce the deterministic shift
+\[
+ u_t=
+ \begin{cases}
+ -D_0w_0,&2\le t\le d,\\
+ \Delta=D_0w_0/\sqrt\ell,&d<t\le i,\\
+ 0,&i<t\le n.
+ \end{cases}
+ \tag{117}\label{pairshift}
+\]
+Here $D_0>0$ will be a large degree-dependent constant, unrelated to a coordinate mask. If $d=1$ the first range is empty. We show that for every $\epsilon\in\mathcal A$ the shifted observations select the desired cuts, provided the reserved $X$ is in the range specified below.
+
+\paragraph{The first cut fixed at $d$.}
+The fit on $B$ is $P=\Delta+P_0$ and on $D$ it is $Q=Q_0$, where $\norm{(P_0)_B},\norm{(Q_0)_D}\le H=C_0w_0$. Use a coordinate centered at the cut. The boundary difference of the fitted polynomials is $\Delta+O_g(H/\sqrt\ell)$ and is positive for large enough $D_0$. On the nearest $h\le m$ points on either side the noise fits and their extrapolations have absolute value at most $C_gH/\sqrt\ell$, and the variation of $P-Q$ about its boundary value has norm at most $C_gH(h/\ell)^{3/2}$ by \eqref{norm}.
+
+For a rightward move, the fixed-fit cost change is the sum of $(P-Q)(P+Q-2\epsilon)$ over the moved points. Its part involving no noise observations is at least $\Delta^2h/2$ once $D_0$ is large compared with $C_0$. The boundary-constant times the sum of the noise has favorable sign by $\mathcal R_m$. The remaining noise inner product is at most $C_g H^2(h/\ell)^{3/2}$ in absolute value by the second estimate defining $\mathcal A$, since the moved interval touches $i$. For the other direction the product is $(Q-P)(P+Q-2\Delta-2\epsilon)$ on the moved points. The left survival sign gives the same lower bound. In either direction the fixed-fit increase is at least
+\[
+ \tfrac12\Delta^2h-C_g H^2(h/\ell)^{3/2}.
+ \tag{118}\label{nearloss}
+\]
+
+For the full refit on a changed interval, test its fixed-fit residual against a unit polynomial vector on that interval. The old residual on the original interval was orthogonal to the same polynomial, including its extension to any removed points. The remaining inner product is over the moved points only. The unit polynomial has norm at most $C_g\sqrt{h/\ell}$ there by \eqref{restrict}, since both changed lengths are at least $(1-\gamma)\ell$. The projection norm of the noise on the moved portion is at most $H$, and the fixed-fit deterministic and fitted-noise parts have norm at most $C_g(H+\Delta\sqrt h)$ there. Taking the supremum and squaring proves a bound for the sum of the two refitting improvements of
+\[
+ C_g(h/\ell)(H^2+\Delta^2h).
+ \tag{119}\label{nearrefit}
+\]
+The constants can be chosen uniformly for $\gamma\le1/4$. First choose $\gamma$ so that the term $C_gh/\ell$ relative to $\Delta^2h$ is less than $1/8$. Then take $D_0$ sufficiently large that all terms involving $H^2$ in \eqref{nearloss} and \eqref{nearrefit} together cost less than $\Delta^2h/4$. Every such move has positive cost after refitting.
+
+For a farther move, a single fitted piece contains at least $\lfloor\gamma\ell\rfloor$ observations on both sides of the step between $\Delta$ and zero. The deterministic minimum error on these adjacent subintervals is at least $c_{g,\gamma}\Delta^2\ell$. Indeed, after scaling both lengths to one and the height to one, the normalized discrete minimum converges by the Gram formula to the positive squared distance of a step from the polynomial space on two adjacent unit intervals. This uses only large $\ell$.
+
+To compare noisy scores in this and the next case, a useful identity for a partition projection $P'$ is
+\[
+ \norm{P'(u+\epsilon)}^2
+ =\norm{P'u}^2+2\ip{P'u}{\epsilon}+\norm{P'\epsilon}^2.
+ \tag{120}\label{scoresplit}
+\]
+On the suffix after $d$ the shifted signal is exactly fitted at the proposed cut. For any competing two-piece partition of that suffix, both projection norms of the noise on its pieces are at most $H$, by their fixed outer endpoints. Its cross term in \eqref{scoresplit} is $O_g(D_0 w_0^2)$ by Cauchy--Schwarz, using $\norm{u_{(d,n]}}=D_0w_0$. The proposed fit has the same bound. Thus a deterministic loss of $c_{g,\gamma}D_0^2w_0^2$ dominates all noise terms by increasing $D_0$. This proves uniqueness of the suffix cut.
+
+\paragraph{A first cut before $d$.}
+Write the alternative cuts as $p'<d$ and $i'$. The first coordinate is exactly interpolated in both partitions, so its contribution $X^2$ cancels. With the first coordinate removed, the competitor's second and third pieces have fixed-endpoint projection bounds by the second estimate on $\mathcal A$. The small first piece does as well. If $i'\le d+\ell/2$, the third piece contains a step with lengths at least $\lfloor\ell/2\rfloor$ on both sides, giving deterministic loss at least $c_gD_0^2w_0^2$.
+
+If $i'>d+\ell/2$, restrict the second piece to
+\[
+ J=\{d,d+1,\ldots,d+\lfloor\ell/2\rfloor\}
+ \subseteq(p',i'].
+\]
+On $J$, subtract the constant $\Delta$. The deterministic response is zero apart from its first point $d$, of absolute value $D_0w_0+\Delta$. By \eqref{lev} the squared norm of the projection of the first coordinate vector on $J$ is $O_g(1/\ell)$. The minimum residual squared norm on $J$ is therefore at least $c_gD_0^2w_0^2$ for large $\ell$. This lower bound also applies to the deterministic cost on the entire second piece.
+
+Use \eqref{scoresplit} on all pieces, observing that the proposed partition fits $u$ exactly and $\norm u\le\sqrt d D_0w_0$. Increasing $D_0$ again makes all these competitors strictly inferior. This case is empty for $d=1$.
+
+\paragraph{A first cut after $d$.}
+Finally require
+\[
+ 2\log n+D_1\log L\le X^2\le 2\log n+D_1\log L+1
+ \tag{121}\label{bigfirst}
+\]
+for a fixed $D_1$ to be chosen last. A candidate with $d<p'\le L^2$ has first-piece norm at most
+$\rho_g|X|+C_{g,D_0}w_0$ by \eqref{lev}. Its other two pieces have noise projection norms at most $H$ by the fixed-endpoint estimate, and the shift has norm at most $\sqrt d D_0w_0$. The resulting total score is strictly below $X^2$ for large $n$.
+
+When $p'>L^2$ and $p'>d$, the first-piece contribution of $X$ in norm is at most $C_g|X|/\sqrt{p'}=O_g(1/\sqrt L)$. The first and last piece scores are then $O_{g,D_0}(\log L)$. For the middle piece, if it meets $B$ and has length at least $\ell/L$, the third estimate on $\mathcal A$ gives the same bound. If it misses $B$, its shift is zero. If it meets $B$ but is shorter than $\ell/L$, its shift norm is at most $D_0w_0/\sqrt L$. The first estimate on $\mathcal A$ shows that its noise score, including the cross term with this small shift, is at most $2\log n+C_{g,D_0}\log L$. Thus the total competing score is at most $2\log n+C'_{g,D_0}\log L$. Choose $D_1>C'_{g,D_0}$ with a positive margin. The desired partition has score at least $X^2$ and is strictly better.
+
+The choices have been made in the order $C_0,\gamma,D_0,D_1$. On $\mathcal A$,
+$\norm u^2=dD_0^2\log L$ and
+$|\ip{u}{\epsilon}|\le C_g D_0\log L$, using the fixed-endpoint bounds on the shifted pieces in \eqref{pairshift}. Integrating the Gaussian density over $u+\mathcal A$ on coordinates $2,\ldots,n$ gives probability at least
+\[
+ \exp(-\norm u^2/2-C_gD_0\log L)\Prob(\mathcal A)
+ \ge c_g/(\ell L^{C_g}).
+\]
+Independently, \eqref{bigfirst} has probability at least $c_g/(nL^{C_g})$ by the Gaussian density. Since $n\le3b$ for large $\ell$, this proves \eqref{pairlower}. The suffix calculation with its fixed first cut needs no condition on $X$. Projecting the event just constructed on coordinates $d+1,\ldots,n$ proves the two-piece assertion.
+\end{proof}
+
+The exponents of $a$ and $b$ in Proposition~\ref{prop:pair} are thus attained up to logarithms for the specified positions in Proposition~\ref{prop:pairlower}. This comparison concerns fixed-count optima and does not give a uniform lower bound at all positions.
+
+\subsection{Prediction size at a locally homogeneous cut}
+
+The gain bound furnished a prediction bound in the long-piece test. The next construction shows the effect of allowing larger predictions when $g\ge1$.
+
+\begin{proposition}\label{prop:prediction}
+For any fixed $g\ge1$ and arbitrarily large integers $s$, there are piecewise linear signals with two changes and independent standard Gaussian noise, homogeneous on the nearest $s$ observations on each side of a specified cut, for which the cut is uniquely optimal for two pieces with probability at least $c_g L/s$. On the same event both fitted prediction norms on these $s$-point portions are at most $C_g\sqrt L$. Allowing norms of order $\sqrt s$ gives examples with probability bounded below by a positive constant. These conclusions also hold for the corresponding penalized fits with penalty $s^2$.
+\end{proposition}
+
+\begin{proof}
+Use coordinates $-N+1,\ldots,0,1,\ldots,N$ with $N=s^{12}$, so $n=2N$. Put $u=\lfloor s/\log s\rfloor$, or take $u$ a sufficiently large fixed integer for the second assertion. Set
+\[
+ q=u^{-1/2},\qquad p(x)=\frac{x+u}{s\sqrt u},
+ \qquad P=q+p/2,\qquad R=q-p/2.
+\]
+The true signal is $P$ for $x\le-s$, zero for $-s+1\le x\le s$, and $R$ for $x>s$. Compare cuts first with the fixed polynomials $P,R$ on their respective sides. The designated cut is at zero.
+
+Divide a fixed-fit cost increase by $2\sqrt u/s$. For a rightward move of $h\le s$ the normalized increase is
+$\sum_{j=1}^h a_j^+(q-\xi_j)$, and for a leftward move it is
+$\sum_{j=1}^h a_j^-(\xi_{1-j}-q)$, where
+\[
+ a_j^+=1+j/u,\qquad a_j^-=1-(j-1)/u.
+ \tag{122}\label{weights}
+\]
+These formulas follow by expanding the difference of the two squared residuals. Outside the central window each additional normalized increment has mean $\sqrt u(a_j^\pm)^2/(2s)$ and variance $(a_j^\pm)^2$. In particular the means outside the window are nonnegative.
+
+We first show that on each side, with probability at least $c_B/\sqrt u$, the normalized partial sums stay above $1$ through time $u$ and end above $B\sqrt u$ for a fixed sufficiently large $B$. The centered Gaussian increments have variances $(a_j^\pm)^2$. For $1\le h\le u$, their cumulative variances are between $ch$ and $Ch$, since the left weights decrease linearly from one and the right weights lie between one and two. On times $2,\ldots,h$ the absolute cumulative adverse drift is at most $C V_h/\sqrt u$, where $V_h=\sum_{j=2}^h(a_j^\pm)^2$. For the left weights this follows from
+$\sum_{j=2}^h a_j^-\le C\sum_{j=2}^h(a_j^-)^2$, using monotonicity of the ratio of the two cumulative sums and its bounded value at $u$. On the right the drift is favorable.
+
+Require the first normalized increment to lie in $[3,4]$, an event of probability bounded below uniformly for large $u$. On the remaining centered increments use a Gaussian shift of means $\theta(a_j^\pm)^2$ with $\theta=C/\sqrt u$ large enough to dominate the adverse cumulative drift. Under this law the centered remainder after subtracting the shift has independent Gaussian increments with cumulative variance $V_h$. For its partial sums require a minimum above $-1$ and endpoint in $[B\sqrt u,(B+1)\sqrt u]$. This has probability at least $c_B/\sqrt u$.
+
+Here is a direct justification of the last Gaussian estimate. For a centered Gaussian walk observed at any finite set of cumulative variance times with final time $V$, refine each increment into independent Gaussian increments of variance at most $\delta$, so the original walk is observed at a subset of times. Reflection of the increments after the first crossing below $-1$ preserves their conditional law by symmetry. On the event that every refined increment has magnitude at most $\eps$, a crossing and an endpoint in $[a,b]$ are mapped into an endpoint in $[-2-b-2\eps,-2-a]$. The probability of the excluded large increments tends to zero as $\delta\downarrow0$ for a uniform subdivision of each original variance interval, by the Gaussian tail bound. Taking that limit and then $\eps\downarrow0$ bounds the original survival and endpoint probability from below by
+\[
+ \int_a^b\frac{e^{-x^2/(2V)}-e^{-(x+2)^2/(2V)}}{\sqrt{2\pi V}}\,dx.
+\]
+For $V=V_u\asymp u$ and the stated endpoints this is at least $c_B/\sqrt u$. Returning from the shifted law costs only a constant factor, since the log density ratio depends on $\theta$ times the centered endpoint and on $\theta^2V_u$, both bounded in terms of $B$. This proves the initial assertion on each side.
+
+After time $u$ the central-window means on the left become nonnegative because $a_j^-$ changes sign. On either side, for $j$ beyond a fixed multiple of $u$ and $j\le s$, the mean is at least $c j/(u\sqrt u)$. For $j>s$ the formula for the exterior mean gives the same lower bound, since $j/s\ge1$ and $|a_j^\pm|\ge c j/u$ for $j\ge 3u$. Therefore the cumulative mean since $u$ at time $h\ge u$ is at least
+$c(h/u)^2\sqrt u-C\sqrt u$. The cumulative variance through $2^{k+1}u$ is at most $C2^{3k}u$. The centered Gaussian exponential maximal inequality, obtained as for $Y_a$ in the proof of Lemma~\ref{lem:survival} with the actual cumulative variance in the compensator, shows that the probability of falling below $1/2$ after the initial margin on any of the bands $2^ku\le h\le2^{k+1}u$ is at most
+\[
+ \sum_{k\ge0} C\exp\left(
+       -c\frac{(B+c'2^{2k})^2}{2^{3k}}\right),
+ \tag{123}\label{tailbands}
+\]
+after increasing $B$ to absorb the fixed negative constant in the drift bound. The series tends to zero as $B\to\infty$, by domination by a summable multiple of $\exp(-c''2^k)$. Take $B$ so the sum is below $1/2$. Future increments are independent of the initial event. The two sides use disjoint observations. Hence with probability at least $c/u$ all fixed-fit moves through distance $s^2$ incur positive cost increases of at least $c\sqrt u/s$.
+
+We verify that refitting does not change these comparisons. On \eqref{coarse}, for any cut with $|h|\le s^2$, the two fitting intervals have length comparable to $N$. Relative to the specified $P,R$ on their new sides, the deterministic residual has $\ell_1$ norm at most $Cs^3$. On the central portion this follows from values bounded by $C/\sqrt u$, and on the transferred exterior portion it follows by summing $|p(x)|$ up to $s^2$. By duality in \eqref{norm} its projection norm is at most $C_gs^3/\sqrt N$. Consequently the difference between the refitting improvement and the pure-noise projection energy, on either side, is bounded by
+\[
+ C_g(\sqrt L\,s^3/\sqrt N+s^6/N).
+\]
+The change of the noise projection energy when an end moves by at most $s^2$ is at most $C_g Ls/\sqrt N$. For shortening, this follows from \eqref{round} and the coarse projection bound. For enlargement, extend the shorter interval's fit to the added portion. Its norm there is at most $C_g\sqrt L\,s/\sqrt N$ by \eqref{restrict}, and its score in absolute value is bounded by twice this norm times $C_g\sqrt L$ plus its square. These two comparisons control both signs of the energy difference. The total change in refitting improvement from cut zero is thus at most
+\[
+ C_g\left(\frac{\sqrt L\,s^3}{\sqrt N}
+               +\frac{s^6}{N}+\frac{Ls}{\sqrt N}\right)=o(1/s).
+ \tag{124}\label{refitfar}
+\]
+It is smaller than the fixed-fit margin.
+
+For a cut with $|h|>s^2$, one piece contains exterior intervals on both sides of zero of lengths comparable to $s^2$. For example, take coordinates with $s^2/2\le |x|\le 3s^2/4$. The true lines there differ by $p(x)$. Subtract $q$, rescale $x$ by $s^2$, and divide the response by $s/\sqrt u$. On the two rescaled intervals the resulting functions converge to distinct linear polynomials, one on each side, since $u/s^2\to0$. The integral distance from a single degree-$g$ polynomial is positive by the same Gram argument as in Section~\ref{sec:quadratic}. The discrete deterministic cost is consequently at least $c_gs^4/u$. This bound holds also for one piece.
+
+For a two-piece competitor with deterministic residual norm $D'$, its residual is piecewise polynomial on at most four common-refinement pieces with the true signal. On \eqref{coarse} its noise inner product is at most $C_g\sqrt L D'$, by Cauchy--Schwarz on those pieces. The noise projection energy is $O_g(L)$. Its observed cost is therefore at least
+$\norm\xi^2+(D')^2-C_g\sqrt L D'-C_gL$. At cut zero the fixed-fit deterministic cost is $O(s/u)$ and the same inner-product argument bounds its noise cross term by $O_g(\sqrt{Ls/u})$. This excludes all far cuts. The failure probability of \eqref{coarse} is negligible compared with $1/u$.
+
+The original $P,R$ on the nearest $s$ points have norms $O(\sqrt{s/u})$. At cut zero the refitting corrections have norms on the full sides at most $C_g(\sqrt L+s^3/\sqrt N)$ by the preceding estimates. Restricting them to the $s$ points gives an additional factor $C_g\sqrt{s/N}$. Thus the asserted prediction bounds follow, and $1/u$ is of order $L/s$ in the first case and constant in the second.
+
+For the penalty $\lambda=s^2$, the one-piece fit is excluded by its deterministic loss and the same noise comparison. Any $q'\ge3$ pieces, refined by the two true cuts, have cost at least $\norm\xi^2-C_g(q'+2)L$ by \eqref{refinelower} with the true polynomials. Their additional penalties over two pieces exceed the possible improvement for all large $s$, since the specified two-piece fit has cost at most $\norm\xi^2+O_g(s/u+\sqrt{Ls/u})$. This proves the penalized assertion.
+\end{proof}
+
+Proposition~\ref{prop:prediction} concerns a fixed location with a homogeneous neighborhood and unrestricted distant observations. It explains the dependence on the size of the boundary predictions in the polynomial survival argument. Lemma~\ref{lem:constant} has a different mechanism, available because the two constant fits give a single common slope in \eqref{slope}.
+
+\section{Interface to exact dynamic programming}\label{sec:dp}
+
+We describe which downstream computations follow from the candidate statements. A graph $\mathcal H$ has vertices $0,\ldots,n$ and directed edges $(i,j]$ with $i<j$. In the following formulas minima over empty sets are $+\infty$. Interval costs are those of the original response, computed from the moment tables in Section~\ref{sec:det}.
+
+\subsection{A prescribed penalty}
+
+For a supplied $\lambda>0$ set $\widetilde F_0=0$ and compute
+\[
+ \widetilde F_j=
+ \min_{(i,j]\in\mathcal H}
+ \{\widetilde F_i+C(i,j]+\lambda\}.
+ \tag{125}\label{penDP}
+\]
+If for a requested endpoint there is an original optimal path all of whose edges are in $\mathcal H$, the computed value at that endpoint is exact. The restricted feasible paths are a subset of the original paths, so their optimum is at least the original value. The preserved path proves the reverse inequality. When all tied optimal paths are preserved, the recursion with equality retained permits recovery of all optimal parents on these paths.
+
+In particular, the graph of Theorem~\ref{thm:common} with input $G$ applies simultaneously to all prefix penalties $0<\lambda\le G$. Every edge of a penalized optimum for such a penalty satisfies $\Gamma(I)\le\lambda\le G$ by the split comparison following \eqref{gain}. An all-count graph can be used for every $\lambda>0$ without a numerical gain bound.
+
+With edges available in start or end order, \eqref{penDP} takes $O_g(n+|\mathcal H|)$ time and $O_g(n)$ working words for values and one minimizing parent per endpoint. A forward reach array is enumerated when its start is processed. A list of additional edges indexed by end is evaluated just before finalizing that end. More explicitly, maintain tentative incoming minima from forward edges, combine them with the incoming lists at $j$, finalize $\widetilde F_j$, and then relax the forward edges from $j$. Each edge is considered a bounded number of times. An explicit unordered graph can be bucketed by its integer end indices in $O(n+|\mathcal H|)$ time using storage for the graph. All-parent output requires its own storage or a second pass to report equalities.
+
+\subsection{A prescribed count}
+
+Set $\widetilde D_{0,0}=0$, $\widetilde D_{0,j}=+\infty$ for $j>0$, and $\widetilde D_{k,0}=+\infty$ for $k>0$. Compute
+\[
+ \widetilde D_{k,j}
+ =\min_{(i,j]\in\mathcal H}
+          \{\widetilde D_{k-1,i}+C(i,j]\}.
+ \tag{126}\label{countDP}
+\]
+Let $D_{k,j}$ denote the unrestricted value. The same path argument gives
+\[
+ \widetilde D_{k,j}=D_{k,j}
+ \quad\text{if some original minimizing path for }(k,j)
+              \text{ is entirely in }\mathcal H.
+ \tag{127}\label{pathcriterion}
+\]
+In particular, the high-count targets certified by Theorem~\ref{thm:exchange} can be computed by running \eqref{countDP} from row zero on the certified graph. Intermediate rows need not agree everywhere with the unrestricted rows. They calculate the best paths available in the graph, and a complete original optimum for each target is available there. If only last edges were preserved, the path argument would lack this premise. A separate calculation may also be needed when an uncertified intermediate value is itself a requested output or is used as an exact lower bound in another procedure.
+
+Without a gain certificate for the target paths, a graph built only for bounded penalties has no general fixed-count guarantee. In the certified cases the time through row $k_{\max}$ is
+$O_g(k_{\max}(n+|\mathcal H|))$ with $O_g(n)$ working words for two rows of values and the interval moment tables. Storing the full value table or all parent rows requires additional output space.
+
+For a specified window $(a,b]$, restrict the graph to $a\le i<j\le b$ and initialize at $a$ in place of zero. The same path criterion applies whenever the window construction covers that objective and count. In particular the window graph for counts at least three need not contain the optimal two-piece path on the same window. The window-specific restriction of \eqref{countDP} still gives the certified higher-count values.
+
+\subsection{What the common graph supplies}
+
+Every penalized optimum minimizes least-squares cost at its own count, including at penalties where two or more counts tie. This proves the all-penalty preservation assertions from all-count preservation. It does not give a quasi-linear algorithm for the full table of prefix values at every count, or for enumerating all breakpoints and optimizers along a penalty path. The layers of \eqref{countDP} and the size of the requested output remain relevant.
+
+All constructions use weak inequalities for necessary tests. Strict inequality is required to discard an interval whose upper score bound falls below an attained lower bound. Interpolation on short pieces accounts for deterministic ties between equal projection spaces. For zero noise an entirely polynomial sequence has all fixed-count partitions tied, and its prefix support contains every interval. The positive scale in \eqref{model} is essential for the resource claims.
+
+\section{Scope and remaining questions}
+
+The graph size and construction time distinguish two uses of probability. Local survival and projection extremes bound the number of tests that pass on homogeneous neighborhoods. Gaussian density comparison gives a separate way to bound the number of candidate intervals expanded in the two-piece search. Both approaches leave the exclusion rules deterministically valid on the specified input family.
+
+For general $K$ and $g\ge1$, the prefix support estimate of Theorem~\ref{thm:support} does not provide a construction for all small counts. Even with Gaussian noise, the case $K=3,k=3$ falls outside the all-count construction and the two-piece search. The mean-shift argument in Section~\ref{sec:search} treats one cut coordinate and two independently optimized polynomial fits. It supplies no bound for a search with two interacting cut coordinates or for a search with arbitrary preceding dynamic programming values.
+
+The atomic tie proof uses identically distributed coordinates to obtain equally likely alternating configurations with uniformly positive availability. It also works if independent coordinates have a common two-point mixture component with uniformly positive mixing probabilities. One can first reveal selection of the common component, use only configurations whose coordinates all selected it, and reveal the remaining observations. The usable configurations still have a uniformly positive probability and independent fair orientations. General nonidentically distributed atomic laws satisfying \eqref{sg} are not covered by this argument.
+
+The equal-spacing assumption enters the polynomial estimates, integer maximization, finite-difference configurations and separation of cut spaces. Arbitrary designs or unequal weights would require corresponding replacements. The support lower bounds concern graphs required to contain actual optimal edges. They are not lower bounds on the running time of every algorithm for calculating optimal values. The constants and powers of logarithms in the upper bounds have not been assessed for practical implementations.
+
+\section*{Related manuscripts}
+Exact regression by geometric search treats arbitrary observations. The present paper asks which intervals can be shared across solutions and exploits noise assumptions for its expected bounds. See Yuki Fujita, \emph{Exact Subquadratic Algorithms for Penalized Univariate Piecewise Polynomial Regression} (preprint draft, 2026).
+
+A feasible approximate parent for each prefix need not preserve all exact minimizers. The causal approximation paper treats the former task. See Yuki Fujita, \emph{Causal Approximation for Convex Quadratic Interval Losses} (preprint draft, 2026).
+
+\section*{Research disclosure}
+The author directed the research and selected its scope. AI agents
+developed the arguments, surveyed earlier work, prepared the computational
+checks and wrote the manuscript. Separate AI runs critically examined
+drafts. No independent human proof audit or external peer review is
+claimed. Priority remains unconfirmed. Finite checks cannot certify
+the general proofs. 
+
+\begin{thebibliography}{9}
+
+\bibitem{ab}
+F. Aurzada and C. Baumgarten.
+\newblock Survival probabilities of weighted random walks.
+\newblock \emph{ALEA, Latin American Journal of Probability and Mathematical Statistics}, 8 (2011), 235--258.
+\newblock \href{https://alea.math.cnrs.fr/articles/v8/08-13.pdf}{Article PDF}.
+
+\bibitem{crops}
+K. Haynes, I. A. Eckley and P. Fearnhead.
+\newblock Efficient penalty search for multiple changepoint problems.
+\newblock Preprint, \href{https://arxiv.org/abs/1412.3617}{arXiv:1412.3617}.
+
+\bibitem{pelt}
+R. Killick, P. Fearnhead and I. A. Eckley.
+\newblock Optimal detection of changepoints with a linear computational cost.
+\newblock \emph{Journal of the American Statistical Association}, 107 (2012), 1590--1598.
+\newblock \href{https://arxiv.org/abs/1101.1438}{arXiv:1101.1438}.
+
+\bibitem{megiddo}
+N. Megiddo.
+\newblock Linear programming in linear time when the dimension is fixed.
+\newblock \emph{Journal of the ACM}, 31 (1984), 114--127.
+
+\bibitem{mdfocus}
+L. Pishchagina et al.
+\newblock Online multivariate changepoint detection: Leveraging links with computational geometry.
+\newblock \emph{Journal of the Royal Statistical Society, Series B}, 88(1) (2026), 171--194.
+\newblock \href{https://academic.oup.com/jrsssb/article/88/1/171/8223216}{Journal article}.
+
+\bibitem{focus}
+G. Romano, I. A. Eckley, P. Fearnhead and G. Rigaill.
+\newblock Fast online changepoint detection via functional pruning CUSUM statistics.
+\newblock Preprint, \href{https://arxiv.org/abs/2110.08205}{arXiv:2110.08205}.
+
+\bibitem{svp}
+V. Runge, A. Kostic, A. Combeau and G. Romano.
+\newblock Exact multiple change-point detection via smallest valid partitioning.
+\newblock Preprint (2026).
+\newblock \href{https://arxiv.org/abs/2602.04322}{arXiv:2602.04322}.
+
+\end{thebibliography}
+\end{document}
