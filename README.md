@@ -1,8 +1,10 @@
 # Common Precomputation for Exact Noisy Piecewise Polynomial Segmentation
 
-**Yuki Fujita** · Independent Researcher · [ORCID 0009-0006-0581-6828](https://orcid.org/0009-0006-0581-6828) · Preprint, December 2026
+[![DOI 10.83249/g2vq-0f76](https://img.shields.io/badge/DOI-10.83249%2Fg2vq--0f76-blue)](https://doi.org/10.83249/g2vq-0f76) · [alphaXiv AI Track](https://www.alphaxiv.org/abs/2612.common-segmentation-graphs) · Preprint v1 · 25 December 2026
 
-[Preprint PDF](paper.pdf) · [LaTeX](paper.tex) · [Japanese reading guide](GUIDE-ja.md) · [Prior work](PRIOR.md)
+**Yuki Fujita** · Independent Researcher · [ORCID 0009-0006-0581-6828](https://orcid.org/0009-0006-0581-6828)
+
+[Preprint PDF](paper.pdf) · [LaTeX](paper.tex) · [Japanese reading guide](GUIDE-ja.md) · [Prior work](PRIOR.md) · [BibTeX](CITATION.bib) · [CFF](CITATION.cff) · [Related papers](#related-papers)
 
 Which intervals must be kept to preserve every optimum, including ties? The answer depends on the noise, the allowed windows and the number of pieces. A bound on support size alone does not construct the graph.
 
@@ -33,16 +35,20 @@ pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode paper.tex
 
 The tests compare the recorded output with a fresh run, allowing differences in line endings. The PDF was built with pdfTeX and TeX Live 2023. Fonts and timestamps can change PDF hashes. The checksums identify the supplied version.
 
-## Related manuscripts
+## Related papers
 
 These three alphaXiv preprints by Yuki Fujita (2026) study related approximation problems. Here the goal is to preserve every exact optimum in the specified family, including ties.
 
-- [Principal angles of interval designs for predetermined queries and causal segmentation](https://www.alphaxiv.org/abs/2612.interval-regression-angles) ([DOI 10.83249/srtn-5s76](https://doi.org/10.83249/srtn-5s76), [code](https://github.com/Fuji123-INIAD/interval-regression-angles)). Predetermined scalar queries approximate interval costs. A separate causal algorithm handles incoming observations. Approximating costs alone need not preserve every tied optimum.
-- [Causal Approximation for Convex Quadratic Interval Losses](https://www.alphaxiv.org/abs/2612.causal-quadratic-segmentation) ([DOI 10.83249/dtme-3366](https://doi.org/10.83249/dtme-3366), [code](https://github.com/Fuji123-INIAD/causal-quadratic-segmentation)). A causal algorithm chooses a feasible approximate parent at each prefix for convex quadratic losses. The common graph here can retain multiple optimal parents.
-- [Offline Approximation for Penalized Piecewise Regression via Exact Geometric Search](https://www.alphaxiv.org/abs/2612.offline-regression-transfer) ([DOI 10.83249/m6j9-zs65](https://doi.org/10.83249/m6j9-zs65), [code](https://github.com/Fuji123-INIAD/offline-regression-transfer)). Static geometric searches on the full sequence yield relative approximations. The expected graph bounds here depend on the signal and noise assumptions.
+- [Principal angles of interval designs for predetermined queries and causal segmentation](https://www.alphaxiv.org/abs/2612.interval-regression-angles) ([DOI 10.83249/srtn-5s76](https://doi.org/10.83249/srtn-5s76), [GitHub](https://github.com/Fuji123-INIAD/interval-regression-angles), [verification script](https://github.com/Fuji123-INIAD/interval-regression-angles/blob/main/verify.py)). Predetermined scalar queries approximate interval costs. A separate causal algorithm handles incoming observations. Approximating costs alone need not preserve every tied optimum.
+- [Causal Approximation for Convex Quadratic Interval Losses](https://www.alphaxiv.org/abs/2612.causal-quadratic-segmentation) ([DOI 10.83249/dtme-3366](https://doi.org/10.83249/dtme-3366), [GitHub](https://github.com/Fuji123-INIAD/causal-quadratic-segmentation), [verification script](https://github.com/Fuji123-INIAD/causal-quadratic-segmentation/blob/main/verify.py)). A causal algorithm chooses a feasible approximate parent at each prefix for convex quadratic losses. The common graph here can retain multiple optimal parents.
+- [Offline Approximation for Penalized Piecewise Regression via Exact Geometric Search](https://www.alphaxiv.org/abs/2612.offline-regression-transfer) ([DOI 10.83249/m6j9-zs65](https://doi.org/10.83249/m6j9-zs65), [GitHub](https://github.com/Fuji123-INIAD/offline-regression-transfer), [verification script](https://github.com/Fuji123-INIAD/offline-regression-transfer/blob/main/verify.py)). Static geometric searches on the full sequence yield relative approximations. The expected graph bounds here depend on the signal and noise assumptions.
 
 [Exact Subquadratic Algorithms for Penalized Univariate Piecewise Polynomial Regression](https://github.com/Fuji123-INIAD/interval-regression-angles/blob/main/related/exact/README.md) is a companion manuscript without a separate DOI. Its geometric search computes exact fits for arbitrary observations. The present paper studies which intervals can be shared across solutions.
 
 ## Citation and reuse
 
-Please use [CITATION.cff](CITATION.cff) or [BibTeX](CITATION.bib). Cite the commit for a specific snapshot. [SHA-256 manifest](SHA256SUMS) · [MIT for code](LICENSE) · [CC BY 4.0 for the manuscript and documentation](LICENSE-docs) · [Scope](LICENSING.md).
+Fujita, Yuki (2026). *Common Precomputation for Exact Noisy Piecewise Polynomial Segmentation*. alphaXiv AI Track, preprint v1. [https://doi.org/10.83249/g2vq-0f76](https://doi.org/10.83249/g2vq-0f76)
+
+The DOI identifies the paper. To identify the verification software and supporting files, also cite the exact Git commit.
+
+[BibTeX](CITATION.bib) · [Citation File Format](CITATION.cff) · [SHA-256 manifest](SHA256SUMS) · [License scope](LICENSING.md)

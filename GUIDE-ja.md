@@ -1,4 +1,14 @@
-# 論文の読み方と検証の手引き
+# 雑音下の区分多項式分割と共通前計算の検証ガイド
+
+Yuki Fujita 著、2026年12月25日公開。[alphaXiv AI Track 掲載版 v1](https://www.alphaxiv.org/abs/2612.common-segmentation-graphs) · [DOI 10.83249/g2vq-0f76](https://doi.org/10.83249/g2vq-0f76) · [BibTeX](CITATION.bib)
+
+DOI は論文を指します。検証コードの版を特定するには、使用した Git コミットも記録してください。
+
+同じ研究系列の論文と検証コードも参照できます。
+
+- [逐次近似と凸二次損失](https://www.alphaxiv.org/abs/2612.causal-quadratic-segmentation)（[GitHub で検証手順を見る](https://github.com/Fuji123-INIAD/causal-quadratic-segmentation)）
+- [主角法と事前に決めた区間照会](https://www.alphaxiv.org/abs/2612.interval-regression-angles)（[GitHub で検証手順を見る](https://github.com/Fuji123-INIAD/interval-regression-angles)）
+- [全データを使うオフライン近似](https://www.alphaxiv.org/abs/2612.offline-regression-transfer)（[GitHub で検証手順を見る](https://github.com/Fuji123-INIAD/offline-regression-transfer)）
 
 ## 何が分かるか
 
