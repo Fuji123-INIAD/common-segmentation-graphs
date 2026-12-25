@@ -16,7 +16,7 @@ $$
 
 per prefix for continuous iid increments. Convexity of the two-piece score permits maximization at a hull vertex. The resulting all-prefix calculation already covers the constant-mean Gaussian special case of the paper’s search result.
 
-The [multivariate convex hull analysis](https://academic.oup.com/jrsssb/article/88/1/171/8223216) cited in the paper gives an expected $O(\log^p n)$ vertex bound under continuous iid component assumptions, with additional assumptions for construction. For polynomial regression, the components of $(y_t,ty_t,\ldots,t^gy_t)$ share the same observation and depend on the design coordinate. The cited hypotheses therefore do not follow directly.
+The [multivariate convex hull analysis](https://doi.org/10.1093/jrsssb/qkaf046) cited in the paper gives an expected $O(\log^p n)$ vertex bound under continuous iid component assumptions, with additional assumptions for construction. For polynomial regression, the components of $(y_t,ty_t,\ldots,t^gy_t)$ share the same observation and depend on the design coordinate. The cited hypotheses therefore do not follow directly.
 
 ## Related algorithms and probability estimates
 
@@ -24,7 +24,7 @@ The [multivariate convex hull analysis](https://academic.oup.com/jrsssb/article/
 
 [Efficient penalty search for multiple changepoint problems](https://arxiv.org/abs/1412.3617) describes CROPS, which solves problems along a penalty range. A shared candidate graph still requires subsequent optimization and does not enumerate the penalty path.
 
-[Survival probabilities of weighted random walks](https://alea.math.cnrs.fr/articles/v8/08-13.pdf) studies prescribed growing weights. The survival estimate needed here allows one polynomial to be chosen after observing the increments, with a boundary depending on its coefficients. The construction also invokes the fixed-dimensional algorithm in *Linear programming in linear time when the dimension is fixed*, *Journal of the ACM* 31 (1984), 114–127.
+[Survival probabilities of weighted random walks](https://alea.impa.br/articles/v8/08-13.pdf) studies prescribed growing weights. The survival estimate needed here allows one polynomial to be chosen after observing the increments, with a boundary depending on its coefficients. The construction also invokes the fixed-dimensional algorithm in Megiddo’s [*Linear programming in linear time when the dimension is fixed*](https://doi.org/10.1145/2422.322418), *Journal of the ACM* 31 (1984), 114–127.
 
 ## Remaining claims and limitations
 

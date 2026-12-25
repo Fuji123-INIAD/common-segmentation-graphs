@@ -35,10 +35,13 @@ The tests compare the recorded output with a fresh run, allowing differences in 
 
 ## Related manuscripts
 
-Separately maintained manuscripts are cited by title. Their public availability may differ from that of this preprint.
+These three alphaXiv preprints by Yuki Fujita (2026) study related approximation problems. Here the goal is to preserve every exact optimum in the specified family, including ties.
 
-- *Exact Subquadratic Algorithms for Penalized Univariate Piecewise Polynomial Regression* (Yuki Fujita, 2026). Exact regression by geometric search treats arbitrary observations. The present paper asks which intervals can be shared across solutions and exploits noise assumptions for its expected bounds.
-- *Causal Approximation for Convex Quadratic Interval Losses* (Yuki Fujita, 2026). A feasible approximate parent for each prefix need not preserve all exact minimizers. The causal approximation paper treats the former task.
+- [Principal angles of interval designs for predetermined queries and causal segmentation](https://www.alphaxiv.org/abs/2612.interval-regression-angles) ([DOI 10.83249/srtn-5s76](https://doi.org/10.83249/srtn-5s76), [code](https://github.com/Fuji123-INIAD/interval-regression-angles)). Predetermined scalar queries approximate interval costs. A separate causal algorithm handles incoming observations. Approximating costs alone need not preserve every tied optimum.
+- [Causal Approximation for Convex Quadratic Interval Losses](https://www.alphaxiv.org/abs/2612.causal-quadratic-segmentation) ([DOI 10.83249/dtme-3366](https://doi.org/10.83249/dtme-3366), [code](https://github.com/Fuji123-INIAD/causal-quadratic-segmentation)). A causal algorithm chooses a feasible approximate parent at each prefix for convex quadratic losses. The common graph here can retain multiple optimal parents.
+- [Offline Approximation for Penalized Piecewise Regression via Exact Geometric Search](https://www.alphaxiv.org/abs/2612.offline-regression-transfer) ([DOI 10.83249/m6j9-zs65](https://doi.org/10.83249/m6j9-zs65), [code](https://github.com/Fuji123-INIAD/offline-regression-transfer)). Static geometric searches on the full sequence yield relative approximations. The expected graph bounds here depend on the signal and noise assumptions.
+
+[Exact Subquadratic Algorithms for Penalized Univariate Piecewise Polynomial Regression](https://github.com/Fuji123-INIAD/interval-regression-angles/blob/main/related/exact/README.md) is a companion manuscript without a separate DOI. Its geometric search computes exact fits for arbitrary observations. The present paper studies which intervals can be shared across solutions.
 
 ## Citation and reuse
 
